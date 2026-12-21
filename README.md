@@ -58,6 +58,18 @@ npx pwa-assets-generator   # iconos PNG a partir de public/favicon.svg
 - `base: './'`: `dist/` funciona en cualquier carpeta del servidor.
 - El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, AUTO MARK y la partida a medias.
 
+## Despliegue
+
+Igual que el resto de apps del servidor: al **publicar una Release** en GitHub, `.github/workflows/release.yml` construye la imagen `ghcr.io/johnlobo/catdokuapp:<tag>` y `:latest` (nginx con `dist/`; ver `Dockerfile` y `nginx.conf`) y la despliega en vps1 por SSH. La clave de despliegue tiene un comando forzado (`~/bin/deploy-app catdokuapp`), así que el servidor siempre hace lo mismo: `docker compose pull` + `up -d` en `~/docker/catdokuapp` (copia de `compose.yml`).
+
+```sh
+gh release create v1.0.0 --target main --generate-notes
+```
+
+- Web: https://catdoku.vps1.digitalpartners.es (abierta, sin Authelia).
+- `nginx.conf`: `index.html`, `sw.js`, el manifest y `levels.json` sin caché, para que las versiones nuevas lleguen; los ficheros de `assets/` llevan hash y se cachean para siempre.
+- CI (`ci.yml`): lint, tests y build en cada push a `main`.
+
 ## Estructura
 
 - `src/core/`: reglas (`game.ts`), pistas (`hint.ts`) y tipos. Este código no depende de React.

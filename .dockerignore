@@ -1,0 +1,8 @@
+node_modules
+dist
+dev-dist
+generator/cache
+generator/__pycache__
+.git
+.github
+*.log

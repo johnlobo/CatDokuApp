@@ -1,0 +1,15 @@
+# CatDokuApp en vps1: ~/docker/catdokuapp/compose.yml (copia de este fichero).
+# Desplegada por GitHub Actions (release.yml) a través de ~/bin/deploy-app: compose pull + up -d.
+# Usa :latest a propósito: la versión la decide el pipeline.
+services:
+  catdokuapp:
+    image: ghcr.io/johnlobo/catdokuapp:latest
+    container_name: catdokuapp
+    restart: unless-stopped
+    networks: [proxy]
+    mem_limit: 64m
+    pids_limit: 200
+
+networks:
+  proxy:
+    external: true
