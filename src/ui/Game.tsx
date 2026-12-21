@@ -117,16 +117,16 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
           ‹
         </button>
         <div className="min-w-0 flex-1">
-          <div className="text-lg font-extrabold leading-tight">Nivel {level.level}</div>
+          <div className="whitespace-nowrap text-lg font-extrabold leading-tight">Nivel {level.level}</div>
           <div className="truncate text-sm text-white/60">
             {tier.name} · {level.n}×{level.n}
           </div>
         </div>
-        <div className="rounded-xl bg-panel px-3 py-1.5 text-center">
+        <div className="rounded-xl bg-panel px-2.5 py-1.5 text-center">
           <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Vidas</div>
           <div className="text-lg font-extrabold leading-tight text-[#ff6b8b]">{game.lives > 0 ? '♥'.repeat(game.lives) : '–'}</div>
         </div>
-        <div className="min-w-[86px] rounded-xl bg-panel px-3 py-1.5 text-center">
+        <div className="min-w-[78px] rounded-xl bg-panel px-2.5 py-1.5 text-center">
           <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Tiempo</div>
           <div className={`text-lg font-extrabold tabular-nums leading-tight ${low ? 'text-[#ff5a5f]' : 'text-cpc-yellow'}`}>
             {formatTime(game.elapsed)}
