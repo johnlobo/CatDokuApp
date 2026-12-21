@@ -1,0 +1,68 @@
+# CatDokuApp
+
+CatDoku para móvil: una web app (PWA) que se instala desde el navegador y funciona sin conexión. Es la versión móvil del CatDoku para Amstrad CPC (`GlasnostFWK/projects/catdoku`), con sus mismas reglas, y los niveles se desbloquean uno tras otro.
+
+## Reglas
+
+- Hay que colocar un gato en cada fila, cada columna y cada región de color. Dos gatos nunca se tocan, tampoco en diagonal.
+- Un toque pone o quita una X. Las X son notas del jugador y nunca se comprueban.
+- Dos toques, o mantener pulsado, ponen un gato. Un gato no se quita.
+- Cada partida tiene una vida. El primer gato equivocado la gasta: deja una X roja y el reloj se para hasta pulsar "Seguir". El segundo gato equivocado termina la partida.
+- La pista k de una partida suma k·15 s al reloj. Pedir otra vez la misma pista no cuesta: con ONE lleva a la casilla y con TRIAL pone la X.
+- Cada tramo tiene un límite de tiempo, el mismo que su dificultad en el CPC: 1000, 1500, 2000, 3000 y 4000 s.
+- AUTO MARK ("Auto marcado" en el menú): al poner un gato, tacha su fila, su columna, su región y sus vecinas.
+
+## Niveles
+
+Son 200, en este orden:
+
+| Niveles | Tramo | Tamaño | Dificultad |
+|---|---|---|---|
+| 1–10 | Iniciación | 5×5 | T1–T2 |
+| 11–20 | Fácil | 6×6 | T2–T3 |
+| 21–30 | Medio | 7×7 | T3 |
+| 31–40 | Difícil | 8×8 | T4, de 1 a 10 usos |
+| 41–50 | Experto | 9×9 | T4, 11 usos o más |
+| 51–70 | Master | 10×10 | T4, 11 usos o más |
+| 71–110 | Master | 11×11 | T4, 11 usos o más |
+| 111–200 | Maestro | 11×11 | los 90 de 11×11 que más usan T4 |
+
+Dentro de cada tramo la dificultad sube: primero los usos de T4, después la técnica y por último los pasos.
+
+- `generator/generador_catdoku.py` es una copia del generador de referencia del CPC.
+- `generator/gen_levels.py` usa ese generador con semillas fijas y escribe `public/levels.json`. Tarda unas 2 horas en 6 núcleos, casi todo en los 11×11.
+- Cada tablero se guarda en `generator/cache/`, que no va al repositorio, así que la generación se puede cortar y retomar.
+- `generator/check_levels.py` comprueba cada nivel: solución única, se resuelve por deducción sin adivinar, cumple las reglas, coincide con las métricas guardadas y la dificultad sube en orden.
+
+```sh
+python3 generator/gen_levels.py          # genera lo que falte y escribe public/levels.json
+python3 generator/check_levels.py        # comprueba los 200 niveles
+python3 generator/gen_hint_fixtures.py   # casos de prueba de las pistas (tests/fixtures/hints.json)
+```
+
+## Pistas
+
+`src/core/hint.ts` es una traducción, regla a regla, de `generator/hint_model.py`, el modelo de `hint.s` del CPC. Los tests comparan las dos versiones en estados aleatorios de cada tramo y en partidas enteras resueltas con las propias pistas. Si cambia `levels.json` o el modelo, hay que regenerar `tests/fixtures/hints.json`.
+
+## Desarrollo
+
+```sh
+npm install
+npm run dev       # servidor de desarrollo
+npm test          # pistas (paridad con Python) y reglas de la partida
+npm run build     # dist/: app estática con service worker
+npx pwa-assets-generator   # iconos PNG a partir de public/favicon.svg
+```
+
+- Stack: React, Vite, TypeScript, Tailwind y `vite-plugin-pwa`.
+- `base: './'`: `dist/` funciona en cualquier carpeta del servidor.
+- El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, AUTO MARK y la partida a medias.
+
+## Estructura
+
+- `src/core/`: reglas (`game.ts`), pistas (`hint.ts`) y tipos. Este código no depende de React.
+- `src/ui/`: pantallas (menú, partida y reglas), el tablero táctil y el gato en SVG.
+- `src/storage.ts`: el progreso.
+- `generator/`: el generador, la comprobación y los casos de prueba de las pistas.
+
+Los colores de las regiones son los del tablero del CPC (`fc_region_pens`), con los valores RGB de la paleta del Amstrad.
