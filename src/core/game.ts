@@ -6,6 +6,7 @@
  *   se para hasta que el jugador lo ve (estado "mistake"). El segundo termina
  *   la partida ("lost").
  * - Las X son notas del jugador y nunca se comprueban; no se ponen sobre un gato.
+ *   Deslizando el dedo se ponen (o se quitan) en todas las casillas que toca.
  * - La pista k de la partida suma k * 15 s al reloj. Pedir otra vez la misma
  *   pista no cuenta como otra: lleva a su casilla (ONE) o pone la X (TRIAL).
  * - Cada tramo tiene su límite de tiempo; al alcanzarlo, "timeup".
@@ -104,6 +105,22 @@ export function toggleX(s: GameState, i: number): GameState {
   const marks = s.marks.slice()
   marks[i] = marks[i] === X ? EMPTY : X
   return { ...quiet(s), marks }
+}
+
+/**
+ * Arrastre: pone (on) o quita las X de esas casillas. Las que tienen un gato
+ * no cambian. Devuelve el mismo estado si nada cambia.
+ */
+export function setX(s: GameState, cells: readonly number[], on: boolean): GameState {
+  if (s.status !== 'playing') return s
+  const want: Mark = on ? X : EMPTY
+  let marks: Mark[] | null = null
+  for (const i of cells) {
+    if (s.marks[i] === CAT || s.marks[i] === want) continue
+    marks ??= s.marks.slice()
+    marks[i] = want
+  }
+  return marks ? { ...quiet(s), marks } : s
 }
 
 /** El jugador ha visto el aviso del gato equivocado: sigue la partida. */

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { acknowledge, autoMarkCells, newGame, placeCat, requestHint, tick, toggleX } from '../src/core/game'
+import { acknowledge, autoMarkCells, newGame, placeCat, requestHint, setX, tick, toggleX } from '../src/core/game'
 import { ONE, TRIAL } from '../src/core/hint'
 import type { LevelPack } from '../src/core/types'
 
@@ -84,5 +84,21 @@ describe('partida', () => {
   it('al llegar al límite de tiempo la partida termina', () => {
     const s = tick(start(), 1000)
     expect(s.status).toBe('timeup')
+  })
+})
+
+describe('arrastre', () => {
+  it('pone X en las casillas por las que pasa, sin tocar los gatos', () => {
+    let s = placeCat(start(), sol[0], false)
+    const row = [0, 1, 2, 3, 4].map((c) => Math.floor(sol[0] / n) * n + c)
+    s = setX(s, row, true)
+    for (const i of row) expect(s.marks[i]).toBe(i === sol[0] ? 1 : 2)
+    s = setX(s, row, false)
+    for (const i of row) expect(s.marks[i]).toBe(i === sol[0] ? 1 : 0)
+  })
+
+  it('no cambia nada si la partida no está en juego', () => {
+    const s = { ...start(), status: 'mistake' as const }
+    expect(setX(s, [0, 1], true)).toBe(s)
   })
 })
