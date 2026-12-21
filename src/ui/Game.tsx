@@ -5,6 +5,7 @@ import {
   newGame,
   placeCat,
   requestHint,
+  setX,
   tick,
   toggleX,
   type GameState,
@@ -148,6 +149,7 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
             wave={wave}
             onTap={(i) => setGame((g) => toggleX(g, i))}
             onCat={(i) => setGame((g) => placeCat(g, i, progress.autoMark))}
+            onPaint={(cells, on) => setGame((g) => setX(g, cells, on))}
           />
         </div>
       </div>
@@ -181,7 +183,7 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
             >
               Pista <span className="text-sm font-semibold text-cpc-yellow">+{nextCost} s</span>
             </Button>
-            <p className="text-center text-xs text-white/50">Toca: X · Toca dos veces o mantén pulsado: gato</p>
+            <p className="text-center text-xs text-white/50">Toca o desliza: X · Toca dos veces o mantén pulsado: gato</p>
           </div>
         )}
       </div>

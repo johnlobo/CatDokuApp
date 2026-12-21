@@ -5,7 +5,7 @@ CatDoku para móvil: una web app (PWA) que se instala desde el navegador y funci
 ## Reglas
 
 - Hay que colocar un gato en cada fila, cada columna y cada región de color. Dos gatos nunca se tocan, tampoco en diagonal.
-- Un toque pone o quita una X. Las X son notas del jugador y nunca se comprueban.
+- Un toque pone o quita una X. Deslizar el dedo pone X en todas las casillas por las que pasa; si se empieza sobre una X, las quita. Los gatos no cambian. Las X son notas del jugador y nunca se comprueban.
 - Dos toques, o mantener pulsado, ponen un gato. Un gato no se quita.
 - Cada partida tiene una vida. El primer gato equivocado la gasta: deja una X roja y el reloj se para hasta pulsar "Seguir". El segundo gato equivocado termina la partida.
 - La pista k de una partida suma k·15 s al reloj. Pedir otra vez la misma pista no cuesta: con ONE lleva a la casilla y con TRIAL pone la X.

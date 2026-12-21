@@ -14,7 +14,7 @@ export function Rules({ pack, onBack }: { pack: LevelPack; onBack: () => void })
         <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
           <XMark color="#fff" className="h-9 w-9 shrink-0" />
           <p>
-            <b>Toca</b> una casilla para poner o quitar una X: son tus notas y nunca se comprueban.
+            <b>Toca</b> una casilla para poner o quitar una X, o <b>desliza</b> el dedo para marcar varias (si empiezas sobre una X, las borra). Son tus notas y nunca se comprueban.
           </p>
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">

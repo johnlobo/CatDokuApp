@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../core/game'
 import { CAT, X } from '../core/types'
+import type React from 'react'
 import { Cat, XMark } from './Cat'
 import { inkOn, REGION_COLORS } from './palette'
 
@@ -10,6 +11,8 @@ interface Props {
   onTap: (i: number) => void
   /** Dos toques o mantener pulsado: poner un gato. */
   onCat: (i: number) => void
+  /** Deslizar el dedo: poner (on) o quitar las X de esas casillas. */
+  onPaint: (cells: number[], on: boolean) => void
   /** Ola de gatos al ganar. */
   wave: boolean
 }
@@ -17,10 +20,25 @@ interface Props {
 const LONG_PRESS_MS = 380
 const DOUBLE_TAP_MS = 320
 
-export function Board({ game, onTap, onCat, wave }: Props) {
+interface Press {
+  cell: number
+  timer: number
+  /** El toque largo ya ha puesto un gato. */
+  fired: boolean
+  /** Último punto visto del dedo. */
+  x: number
+  y: number
+  /** Arrastre en curso: si pone o quita X, y las casillas ya tocadas. */
+  drag: { on: boolean; visited: Set<number> } | null
+}
+
+export function Board({ game, onTap, onCat, onPaint, wave }: Props) {
   const { n, grid, marks } = game
   const blink = new Set(game.hint?.blink ?? [])
-  const press = useRef<{ cell: number; timer: number; fired: boolean } | null>(null)
+  const press = useRef<Press | null>(null)
+  const boardRef = useRef<HTMLDivElement>(null)
+  const marksRef = useRef(marks)
+  marksRef.current = marks
   const lastTap = useRef<{ cell: number; time: number } | null>(null)
   const [sleepy, setSleepy] = useState<number | null>(null)
   const [popped, setPopped] = useState<number | null>(null)
@@ -52,10 +70,19 @@ export function Board({ game, onTap, onCat, wave }: Props) {
     return () => window.clearTimeout(timer)
   }, [game.status])
 
-  const down = (i: number) => {
+  /** La casilla bajo un punto de la pantalla, o null. */
+  const cellAt = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-cell]')
+    return el && boardRef.current?.contains(el) ? Number(el.dataset.cell) : null
+  }
+
+  const down = (e: React.PointerEvent) => {
+    const i = cellAt(e.clientX, e.clientY)
+    if (i === null) return
     if (press.current) window.clearTimeout(press.current.timer)
-    const entry = { cell: i, fired: false, timer: 0 }
+    const entry: Press = { cell: i, fired: false, timer: 0, x: e.clientX, y: e.clientY, drag: null }
     entry.timer = window.setTimeout(() => {
+      if (entry.drag) return
       entry.fired = true
       lastTap.current = null
       navigator.vibrate?.(15)
@@ -64,12 +91,39 @@ export function Board({ game, onTap, onCat, wave }: Props) {
     press.current = entry
   }
 
-  const up = (i: number) => {
+  const move = (e: React.PointerEvent) => {
+    const entry = press.current
+    if (!entry || entry.fired) return
+    // Puntos intermedios: un dedo rápido no se salta casillas
+    const size = (boardRef.current?.clientWidth ?? 300) / n
+    const dist = Math.hypot(e.clientX - entry.x, e.clientY - entry.y)
+    const steps = Math.max(1, Math.ceil(dist / (size / 3)))
+    const cells: number[] = []
+    for (let k = 1; k <= steps; k++) {
+      const j = cellAt(entry.x + ((e.clientX - entry.x) * k) / steps, entry.y + ((e.clientY - entry.y) * k) / steps)
+      if (j !== null && (entry.drag ? !entry.drag.visited.has(j) : j !== entry.cell) && !cells.includes(j)) cells.push(j)
+    }
+    entry.x = e.clientX
+    entry.y = e.clientY
+    if (!cells.length) return
+    if (!entry.drag) {
+      // empieza el arrastre: la primera casilla decide si se ponen o se quitan X
+      window.clearTimeout(entry.timer)
+      lastTap.current = null
+      entry.drag = { on: marksRef.current[entry.cell] !== X, visited: new Set([entry.cell]) }
+      cells.unshift(entry.cell)
+    }
+    for (const j of cells) entry.drag.visited.add(j)
+    onPaint(cells, entry.drag.on)
+  }
+
+  const up = () => {
     const entry = press.current
     press.current = null
-    if (!entry || entry.cell !== i) return
+    if (!entry) return
     window.clearTimeout(entry.timer)
-    if (entry.fired) return
+    if (entry.fired || entry.drag) return
+    const i = entry.cell
     const now = performance.now()
     const last = lastTap.current
     if (last && last.cell === i && now - last.time < DOUBLE_TAP_MS) {
@@ -93,8 +147,12 @@ export function Board({ game, onTap, onCat, wave }: Props) {
   return (
     <div
       className="grid aspect-square w-full overflow-hidden rounded-xl bg-ink ring-4 ring-cpc-orange/80"
-      style={{ gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, touchAction: 'manipulation' }}
-      onPointerLeave={cancel}
+      ref={boardRef}
+      style={{ gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, touchAction: 'none' }}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={cancel}
       onContextMenu={(e) => e.preventDefault()}
     >
       {marks.map((mark, i) => {
@@ -119,12 +177,7 @@ export function Board({ game, onTap, onCat, wave }: Props) {
               borderLeft: border(r, c - 1),
               borderRight: border(r, c + 1),
             }}
-            onPointerDown={(e) => {
-              e.currentTarget.releasePointerCapture?.(e.pointerId)
-              down(i)
-            }}
-            onPointerUp={() => up(i)}
-            onPointerCancel={cancel}
+            data-cell={i}
           >
             {mark === CAT && (
               <span
