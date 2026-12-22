@@ -445,10 +445,10 @@ audio_sfxSoundEffects_Sound6:
 audio_sfxSoundEffects_Sound7:
     .db 0    ; Speed
 
-    .db 41    ; Soft only. Volume: 10.
+    .db 61    ; Soft only. Volume: 15.
     .dw 47    ; Software period.
 
-    .db 25    ; Soft only. Volume: 6.
+    .db 49    ; Soft only. Volume: 12.
     .dw 47    ; Software period.
 
     .db 4    ; End of the sound effect.
