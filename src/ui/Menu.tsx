@@ -5,6 +5,13 @@ import type { Progress } from '../storage'
 import { Cat } from './Cat'
 import { Button, Dialog, formatTime, Stars } from './common'
 
+type Option = 'autoMark' | 'music' | 'sound'
+const OPTIONS: [Option, string][] = [
+  ['autoMark', 'Auto marcado'],
+  ['music', 'Música'],
+  ['sound', 'Sonidos'],
+]
+
 interface Props {
   progress: Progress
   total: number
@@ -15,7 +22,7 @@ interface Props {
   onPlay: () => void
   onLevels: () => void
   onRules: () => void
-  onToggleAutoMark: () => void
+  onToggle: (option: Option) => void
   onReset: () => void
 }
 
@@ -50,7 +57,7 @@ function Showcase() {
   )
 }
 
-export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onToggleAutoMark, onReset }: Props) {
+export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onToggle, onReset }: Props) {
   const [confirm, setConfirm] = useState(false)
   const done = progress.completed >= total
   const next = Math.min(progress.completed + 1, total)
@@ -112,9 +119,14 @@ export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels,
             Reglas
           </Button>
         </div>
-        <Button onClick={onToggleAutoMark}>
-          Auto marcado: <span className="text-cpc-yellow">{progress.autoMark ? 'Sí' : 'No'}</span>
-        </Button>
+        <div className="grid grid-cols-3 gap-3">
+          {OPTIONS.map(([option, name]) => (
+            <Button key={option} className="!px-1 !py-2 leading-tight" onClick={() => onToggle(option)}>
+              <span className="block whitespace-nowrap text-xs font-semibold text-white/70">{name}</span>{' '}
+              <span className={progress[option] ? 'text-cpc-yellow' : 'text-white/60'}>{progress[option] ? 'Sí' : 'No'}</span>
+            </Button>
+          ))}
+        </div>
         <button
           type="button"
           disabled={!hasProgress}

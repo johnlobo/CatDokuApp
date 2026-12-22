@@ -29,6 +29,8 @@ export interface Progress {
   /** Más estrellas conseguidas en cada nivel. Falta en los superados antes de que hubiera estrellas. */
   stars: Record<number, number>
   autoMark: boolean
+  music: boolean
+  sound: boolean
   /** Partidas a medias, por nivel. */
   resumes: Record<number, Resume>
   daily: DailyProgress
@@ -39,6 +41,8 @@ export const EMPTY_PROGRESS: Progress = {
   best: {},
   stars: {},
   autoMark: false,
+  music: true,
+  sound: true,
   resumes: {},
   daily: { results: {}, failed: null, resume: null },
 }
@@ -58,6 +62,8 @@ export function parseProgress(raw: string | null): Progress {
       best: record<number>(data.best),
       stars: record<number>(data.stars),
       autoMark: !!data.autoMark,
+      music: data.music !== false,
+      sound: data.sound !== false,
       resumes: { ...old, ...record<Resume>(data.resumes) },
       daily: {
         results: record<DailyResult>(data.daily?.results),

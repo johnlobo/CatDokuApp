@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { setAudioOptions, useAudioUnlock, useMusic } from './audio/player'
 import { dailyLevel, dayNumber, type DailyPack } from './core/daily'
 import type { LevelPack } from './core/types'
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type Progress } from './storage'
@@ -37,6 +38,9 @@ export default function App() {
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [screen, setScreen] = useState<Screen>({ name: 'menu' })
   const now = useNow()
+  useAudioUnlock()
+  useEffect(() => setAudioOptions(progress.music, progress.sound), [progress.music, progress.sound])
+  useMusic(screen.name !== 'game' && screen.name !== 'dailyGame')
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}levels.json`)
@@ -121,8 +125,8 @@ export default function App() {
       onPlay={() => play(Math.min(progress.completed + 1, total), 'menu')}
       onLevels={() => setScreen({ name: 'levels' })}
       onRules={() => setScreen({ name: 'rules' })}
-      onToggleAutoMark={() => update((p) => ({ ...p, autoMark: !p.autoMark }))}
-      onReset={() => update((p) => ({ ...EMPTY_PROGRESS, autoMark: p.autoMark }))}
+      onToggle={(option) => update((p) => ({ ...p, [option]: !p[option] }))}
+      onReset={() => update((p) => ({ ...EMPTY_PROGRESS, autoMark: p.autoMark, music: p.music, sound: p.sound }))}
     />
   )
 }
