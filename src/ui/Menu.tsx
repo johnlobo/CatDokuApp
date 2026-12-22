@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
+import { streak } from '../core/daily'
 import type { Tier } from '../core/types'
 import type { Progress } from '../storage'
 import { Cat } from './Cat'
-import { Button, Dialog } from './common'
+import { Button, Dialog, formatTime, Stars } from './common'
 
 interface Props {
   progress: Progress
   total: number
   tiers: Tier[]
+  /** El reto de hoy, si se han podido cargar los retos. */
+  daily: { today: number; n: number } | null
+  onDaily: () => void
   onPlay: () => void
   onLevels: () => void
   onRules: () => void
@@ -31,7 +35,7 @@ function Showcase() {
     return () => window.clearTimeout(timer)
   }, [])
   return (
-    <div className="relative mx-auto w-full max-w-xs">
+    <div className="relative mx-auto w-full max-w-[250px]">
       <div className="flex h-7 overflow-hidden rounded-t-xl">
         {Array.from({ length: 8 }, (_, i) => (
           <div key={i} className={`flex-1 ${i % 2 ? 'bg-white' : 'bg-[#e0262d]'}`} />
@@ -46,23 +50,26 @@ function Showcase() {
   )
 }
 
-export function Menu({ progress, total, tiers, onPlay, onLevels, onRules, onToggleAutoMark, onReset }: Props) {
+export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onToggleAutoMark, onReset }: Props) {
   const [confirm, setConfirm] = useState(false)
   const done = progress.completed >= total
   const next = Math.min(progress.completed + 1, total)
   const tier = [...tiers].reverse().find((t) => t.firstLevel <= next) ?? tiers[0]
   const resuming = progress.resumes[next] !== undefined
-  const hasProgress = progress.completed > 0 || Object.keys(progress.resumes).length > 0
+  const hasProgress = progress.completed > 0 || Object.keys(progress.resumes).length > 0 || Object.keys(progress.daily.results).length > 0 || progress.daily.resume !== null
   const stars = Object.values(progress.stars).reduce((a, b) => a + b, 0)
 
+  const result = daily ? progress.daily.results[daily.today] : undefined
+  const run = daily ? streak(progress.daily.results, daily.today) : 0
+
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
-      <h1 className="mb-6 text-center text-5xl font-black tracking-tight text-cpc-yellow drop-shadow-[0_3px_0_#800000]">
+    <div className="mx-auto flex h-full max-w-md flex-col overflow-y-auto px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
+      <h1 className="mb-4 text-center text-5xl font-black tracking-tight text-cpc-yellow drop-shadow-[0_3px_0_#800000]">
         CatDoku
       </h1>
       <Showcase />
 
-      <div className="mt-8 rounded-2xl bg-panel p-4">
+      <div className="mt-5 rounded-2xl bg-panel p-4">
         <div className="mb-2 flex items-baseline justify-between text-sm">
           <span className="font-bold text-white/80">{done ? 'Todos superados' : `${tier.name} · ${tier.n}×${tier.n}`}</span>
           <span className="tabular-nums text-white/60">
@@ -74,7 +81,7 @@ export function Menu({ progress, total, tiers, onPlay, onLevels, onRules, onTogg
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-3">
+      <div className="mt-4 flex flex-col gap-3">
         {done ? (
           <p className="rounded-2xl bg-panel p-4 text-center font-bold text-cpc-yellow">
             ¡Has superado los {total} niveles!
@@ -82,6 +89,19 @@ export function Menu({ progress, total, tiers, onPlay, onLevels, onRules, onTogg
         ) : (
           <Button variant="primary" onClick={onPlay}>
             {resuming ? `Continuar nivel ${next}` : `Jugar nivel ${next}`}
+          </Button>
+        )}
+        {daily && (
+          <Button className="flex items-center justify-between gap-2" onClick={onDaily}>
+            <span className="text-left leading-tight">
+              Reto diario
+              <span className="block text-xs font-semibold text-white/60">
+                {result
+                  ? `Superado en ${formatTime(result.time)}`
+                  : `${progress.daily.resume?.level === daily.today ? 'A medias' : 'Hoy'} · ${daily.n}×${daily.n}`}
+              </span>
+            </span>
+            {result ? <Stars count={result.stars} /> : run > 0 && <span className="text-sm text-cpc-yellow">Racha: {run}</span>}
           </Button>
         )}
         <div className="flex gap-3">
@@ -95,14 +115,19 @@ export function Menu({ progress, total, tiers, onPlay, onLevels, onRules, onTogg
         <Button onClick={onToggleAutoMark}>
           Auto marcado: <span className="text-cpc-yellow">{progress.autoMark ? 'Sí' : 'No'}</span>
         </Button>
-        <Button variant="ghost" disabled={!hasProgress} onClick={() => setConfirm(true)}>
+        <button
+          type="button"
+          disabled={!hasProgress}
+          onClick={() => setConfirm(true)}
+          className="py-2 text-sm font-semibold text-white/60 disabled:opacity-40"
+        >
           Borrar progreso
-        </Button>
+        </button>
       </div>
 
       {confirm && (
         <Dialog title="¿Borrar todo el progreso?" tone="red">
-          <p className="mb-5 text-white/80">Se pierden los niveles superados, las estrellas, los récords y las partidas a medias.</p>
+          <p className="mb-5 text-white/80">Se pierden los niveles superados, las estrellas, los récords, la racha del reto diario y las partidas a medias.</p>
           <div className="flex flex-col gap-2">
             <Button
               variant="danger"

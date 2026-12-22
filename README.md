@@ -42,6 +42,21 @@ python3 generator/check_levels.py        # comprueba los 200 niveles
 python3 generator/gen_hint_fixtures.py   # casos de prueba de las pistas (tests/fixtures/hints.json)
 ```
 
+## Reto diario
+
+Un tablero por día, el mismo para todos, según la fecha del móvil. No necesita servidor: `public/daily.json` lleva 104 semanas de tableros desde el lunes 21-12-2026 (reto n.º 1) y al acabarse vuelve a empezar. De lunes a domingo: 6×6, 7×7, 7×7, 8×8, 8×8, 9×9 y 9×9, con las bandas de dificultad y los límites de tiempo de los niveles.
+
+- Si se pierde se puede repetir ese día, pero ya solo vale una estrella. Una vez superado no se repite.
+- La racha son los días seguidos superados. Sigue viva hasta que acaba el día de hoy.
+- "Compartir" abre el menú del móvil (o copia el texto) con el resultado y la dirección de la web.
+
+```sh
+python3 generator/gen_daily.py     # genera lo que falte y escribe public/daily.json
+python3 generator/check_daily.py   # comprueba todos los retos
+```
+
+No cambies las semillas, la fecha de inicio ni el orden de los retos publicados: cambiaría el de cada día. Para añadir semanas, sube `WEEKS` en `gen_daily.py`.
+
 ## Pistas
 
 `src/core/hint.ts` es una traducción, regla a regla, de `generator/hint_model.py`, el modelo de `hint.s` del CPC. Los tests comparan las dos versiones en estados aleatorios de cada tramo y en partidas enteras resueltas con las propias pistas. Si cambia `levels.json` o el modelo, hay que regenerar `tests/fixtures/hints.json`.
@@ -58,7 +73,7 @@ npx pwa-assets-generator   # iconos PNG a partir de public/favicon.svg
 
 - Stack: React, Vite, TypeScript, Tailwind y `vite-plugin-pwa`.
 - `base: './'`: `dist/` funciona en cualquier carpeta del servidor.
-- El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, estrellas, AUTO MARK y una partida a medias por nivel.
+- El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, estrellas, AUTO MARK, una partida a medias por nivel y los retos diarios.
 
 ## Despliegue
 
@@ -74,8 +89,8 @@ gh release create v1.0.0 --target main --generate-notes
 
 ## Estructura
 
-- `src/core/`: reglas (`game.ts`), pistas (`hint.ts`) y tipos. Este código no depende de React.
-- `src/ui/`: pantallas (menú, niveles, partida y reglas), el tablero táctil y el gato en SVG.
+- `src/core/`: reglas (`game.ts`), pistas (`hint.ts`), reto diario (`daily.ts`) y tipos. Este código no depende de React.
+- `src/ui/`: pantallas (menú, niveles, partida, reto diario y reglas), el tablero táctil y el gato en SVG.
 - `src/storage.ts`: el progreso.
 - `generator/`: el generador, la comprobación y los casos de prueba de las pistas.
 

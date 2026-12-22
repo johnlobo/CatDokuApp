@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   acknowledge,
   canUndo,
@@ -15,37 +15,54 @@ import {
   type Rules,
 } from '../core/game'
 import { hintText, ONE, TRIAL } from '../core/hint'
-import type { Level, Tier } from '../core/types'
-import { withoutResume, type Progress, type Resume } from '../storage'
+import type { Level } from '../core/types'
+import type { Resume } from '../storage'
 import { Board } from './Board'
-import { Button, Dialog, formatTime, Stars } from './common'
+import { Button, Dialog, formatTime } from './common'
+
+export interface Result {
+  time: number
+  stars: 1 | 2 | 3
+  hintsUsed: number
+}
 
 interface Props {
   level: Level
-  tier: Tier
-  total: number
+  title: string
+  subtitle: string
+  timeLimit: number
   rules: Rules
-  progress: Progress
-  onProgress: (p: Progress) => void
-  onNext: () => void
-  /** Vuelve a la pantalla desde la que se entró: el menú o los niveles. */
+  autoMark: boolean
+  /** Partida a medias; solo vale si es de este mismo nivel. */
+  resume: Resume | undefined
+  onResume: (resume: Resume) => void
+  onWin: (result: Result) => void
+  /** Partida perdida, por fallos o por tiempo. */
+  onLost: () => void
   onBack: () => void
   backLabel: string
+  /** Aviso al perder, antes de "Reintentar". */
+  lostNote?: string
+  /** Ventana que se abre al ganar, tras la ola de gatos. */
+  renderWin: (result: Result, retry: () => void) => ReactNode
 }
 
-function start(level: Level, tier: Tier, rules: Rules, resume: Resume | undefined): GameState {
-  const game = newGame(level, tier.timeLimit, rules)
+function start(level: Level, timeLimit: number, rules: Rules, resume: Resume | undefined): GameState {
+  const game = newGame(level, timeLimit, rules)
   if (!resume || resume.level !== level.level || resume.marks.length !== game.marks.length) return game
   return { ...game, marks: resume.marks, elapsed: resume.elapsed, lives: resume.lives, hintsUsed: resume.hintsUsed }
 }
 
-export function Game({ level, tier, total, rules, progress, onProgress, onNext, onBack, backLabel }: Props) {
-  const [game, setGame] = useState(() => start(level, tier, rules, progress.resumes[level.level]))
+/** Una partida, sea de un nivel o del reto diario. Quien la usa decide qué se guarda. */
+export function Game(props: Props) {
+  const { level, title, subtitle, timeLimit, rules, autoMark, onBack, backLabel, lostNote, renderWin } = props
+  const [game, setGame] = useState(() => start(level, timeLimit, rules, props.resume))
   const [wave, setWave] = useState(false)
-  const [showWin, setShowWin] = useState(false)
-  const result = useRef<{ time: number; previous: number | undefined; stars: number } | null>(null)
-  const progressRef = useRef(progress)
-  progressRef.current = progress
+  const [result, setResult] = useState<Result | null>(null)
+  /** Ya se ha avisado del final de esta partida. */
+  const ended = useRef(false)
+  const latest = useRef(props)
+  latest.current = props
 
   // Reloj: avanza mientras se juega y la app está a la vista
   useEffect(() => {
@@ -60,61 +77,43 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
     return () => window.clearInterval(id)
   }, [game.status])
 
-  // Guardar la partida a medias, o el resultado al terminar
+  // Avisar de la partida a medias, o del resultado al terminar
   useEffect(() => {
-    const p = progressRef.current
     if (game.status === 'playing' || game.status === 'mistake') {
-      const resume: Resume = {
+      latest.current.onResume({
         level: game.level,
         marks: game.marks,
         elapsed: Math.floor(game.elapsed),
         lives: game.lives,
         hintsUsed: game.hintsUsed,
-      }
-      const old = p.resumes[game.level]
-      if (
-        old &&
-        old.elapsed === resume.elapsed &&
-        old.lives === resume.lives &&
-        old.hintsUsed === resume.hintsUsed &&
-        old.marks.every((m, i) => m === resume.marks[i])
-      )
-        return
-      onProgress({ ...p, resumes: { ...p.resumes, [game.level]: resume } })
-      return
-    }
-    if (game.status === 'won' && !result.current) {
-      const time = Math.floor(game.elapsed)
-      const previous = p.best[game.level]
-      const stars = starsFor(game, rules)
-      result.current = { time, previous, stars }
-      const best = previous === undefined || time < previous ? { ...p.best, [game.level]: time } : p.best
-      onProgress({
-        ...withoutResume(p, game.level),
-        completed: Math.max(p.completed, game.level),
-        best,
-        stars: { ...p.stars, [game.level]: Math.max(stars, p.stars[game.level] ?? 0) },
       })
-      setWave(true)
-      const cats = game.n
-      window.setTimeout(() => setShowWin(true), cats * 90 + 600)
       return
     }
-    if ((game.status === 'lost' || game.status === 'timeup') && p.resumes[game.level]) onProgress(withoutResume(p, game.level))
-  }, [game, onProgress, rules])
+    if (ended.current) return
+    ended.current = true
+    if (game.status === 'won') {
+      const won = {
+        time: Math.floor(game.elapsed),
+        stars: starsFor(game, latest.current.rules),
+        hintsUsed: game.hintsUsed,
+      }
+      latest.current.onWin(won)
+      setWave(true)
+      window.setTimeout(() => setResult(won), game.n * 90 + 600)
+    } else latest.current.onLost()
+  }, [game])
 
   const retry = () => {
-    result.current = null
+    ended.current = false
     setWave(false)
-    setShowWin(false)
-    setGame(newGame(level, tier.timeLimit, rules))
+    setResult(null)
+    setGame(newGame(level, timeLimit, rules))
   }
 
   const hint = game.hint
   const nextCost = (game.hintsUsed + 1) * rules.hintCostSeconds
-  const remaining = Math.max(0, tier.timeLimit - game.elapsed)
+  const remaining = Math.max(0, timeLimit - game.elapsed)
   const low = remaining < 60
-  const last = level.level === total
 
   return (
     <div className="mx-auto flex h-full max-w-lg flex-col px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
@@ -128,9 +127,9 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
           ‹
         </button>
         <div className="min-w-0 flex-1">
-          <div className="whitespace-nowrap text-lg font-extrabold leading-tight">Nivel {level.level}</div>
+          <div className="whitespace-nowrap text-lg font-extrabold leading-tight">{title}</div>
           <div className="truncate text-sm text-white/60">
-            {tier.name} · {level.n}×{level.n}
+            {subtitle}
           </div>
         </div>
         <div className="rounded-xl bg-panel px-2.5 py-1.5 text-center">
@@ -148,7 +147,7 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
       <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-panel">
         <div
           className={`h-full rounded-full transition-[width] duration-300 ${low ? 'bg-[#ff5a5f]' : 'bg-cpc-orange'}`}
-          style={{ width: `${(remaining / tier.timeLimit) * 100}%` }}
+          style={{ width: `${(remaining / timeLimit) * 100}%` }}
         />
       </div>
 
@@ -158,7 +157,7 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
             game={game}
             wave={wave}
             onTap={(i) => setGame((g) => toggleX(g, i))}
-            onCat={(i) => setGame((g) => placeCat(g, i, progress.autoMark))}
+            onCat={(i) => setGame((g) => placeCat(g, i, autoMark))}
             onPaint={(cells, on, stroke) => setGame((g) => setX(g, cells, on, stroke))}
           />
         </div>
@@ -213,7 +212,9 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
       )}
       {game.status === 'lost' && (
         <Dialog title="Fin de la partida" tone="red">
-          <p className="mb-5 text-white/80">Ahí tampoco había gato.</p>
+          <p className="mb-5 text-white/80">
+            Ahí tampoco había gato. {lostNote}
+          </p>
           <div className="flex flex-col gap-2">
             <Button variant="primary" onClick={retry}>
               Reintentar
@@ -226,7 +227,9 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
       )}
       {game.status === 'timeup' && (
         <Dialog title="Tiempo agotado" tone="red">
-          <p className="mb-5 text-white/80">El límite de este tramo es {formatTime(tier.timeLimit)}.</p>
+          <p className="mb-5 text-white/80">
+            El límite de este tramo es {formatTime(timeLimit)}. {lostNote}
+          </p>
           <div className="flex flex-col gap-2">
             <Button variant="primary" onClick={retry}>
               Reintentar
@@ -237,28 +240,7 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
           </div>
         </Dialog>
       )}
-      {game.status === 'won' && showWin && result.current && (
-        <Dialog title="¡Nivel superado!">
-          <Stars count={result.current.stars} className="text-5xl" />
-          <p className="mt-2 text-4xl font-extrabold tabular-nums">{formatTime(result.current.time)}</p>
-          <p className="mb-5 mt-1 text-sm font-semibold text-white/70">
-            {result.current.previous === undefined || result.current.time < result.current.previous ? (
-              <span className="text-cpc-yellow">¡Nuevo récord!</span>
-            ) : (
-              <>Récord: {formatTime(result.current.previous)}</>
-            )}
-          </p>
-          <div className="flex flex-col gap-2">
-            <Button variant="primary" onClick={onNext}>
-              {last ? 'Terminar' : `Nivel ${level.level + 1}`}
-            </Button>
-            {result.current.stars < 3 && <Button onClick={retry}>Repetir para las 3 estrellas</Button>}
-            <Button variant="ghost" onClick={onBack}>
-              {backLabel}
-            </Button>
-          </div>
-        </Dialog>
-      )}
+      {game.status === 'won' && result && renderWin(result, retry)}
     </div>
   )
 }
