@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "check-levels": "python3 generator/check_levels.py",
+    "check-daily": "python3 generator/check_daily.py",
     "preview": "vite preview"
   },
   "dependencies": {

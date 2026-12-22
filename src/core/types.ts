@@ -6,12 +6,16 @@ export const X = 2
 
 export interface Level {
   level: number
-  tier: number
   n: number
   /** n filas de n regiones (0..n-1). */
   regions: number[][]
   /** Gatos de la solución, [fila, columna], por orden de columna. */
   solution: [number, number][]
+}
+
+/** Un nivel de levels.json, con su tramo y sus medidas de dificultad. */
+export interface PackLevel extends Level {
+  tier: number
   technique: number
   t4: number
   steps: number
@@ -33,5 +37,5 @@ export interface LevelPack {
   hintCostSeconds: number
   lives: number
   tiers: Tier[]
-  levels: Level[]
+  levels: PackLevel[]
 }

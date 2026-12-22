@@ -52,6 +52,10 @@ export function Rules({ pack, onBack }: { pack: LevelPack; onBack: () => void })
             </li>
           </ul>
         </div>
+        <p>
+          El <b>reto diario</b> es un tablero nuevo cada día, el mismo para todos, más difícil según avanza la semana. Si
+          pierdes puedes repetirlo ese día, pero ya solo da una estrella. Supéralo cada día para mantener la racha.
+        </p>
         <p>Los niveles se desbloquean al superar el anterior. Cada tramo tiene su límite de tiempo:</p>
         <ul className="space-y-1 rounded-2xl bg-panel p-3 text-sm">
           {pack.tiers.map((t) => (
