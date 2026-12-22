@@ -57,6 +57,36 @@ python3 generator/check_daily.py   # comprueba todos los retos
 
 No cambies las semillas, la fecha de inicio ni el orden de los retos publicados: cambiaría el de cada día. Para añadir semanas, sube `WEEKS` en `gen_daily.py`.
 
+## Música y efectos
+
+Todo se sintetiza en el navegador con Web Audio, con ondas de pulso y ruido como las del chip AY del CPC: no hay ficheros de audio.
+
+- La canción es original: 32 compases de swing (unos 69 s) que se repiten sin corte. Suena en los menús y con la partida parada (gato equivocado, derrota y victoria), y sigue donde se quedó. Las notas están en `src/audio/song.ts`.
+- Efectos en la partida: poner y quitar X, gato (un maullido más agudo con cada uno), gato equivocado, pista, victoria, derrota y los últimos 10 segundos. Qué suena en cada cambio lo decide `src/audio/cues.ts`; cómo suena, `src/audio/synth.ts`.
+- "Música" y "Sonidos" se activan por separado en el menú.
+- Los navegadores no dejan sonar nada hasta el primer toque: al abrir la app, la música empieza con él.
+
+### MIDI y versión para el Amstrad CPC
+
+`music/` tiene la canción y los efectos fuera de la app. Se generan con `npm run music` a partir de `src/audio/song.ts` (la canción) y `music/effects.ts` (los efectos, adaptados a un canal del AY).
+
+| Fichero | Qué es |
+|---|---|
+| `music/midi/catdoku.mid` | La canción completa, con swing: melodía, acordes, bajo y escobilla |
+| `music/midi/catdoku-para-arkos.mid` | La misma, preparada para importarla en Arkos Tracker 3: tres pistas de una voz, sin swing ni escobilla y con las notas en su octava después de importar. PPQ 480: se importa a 240 (una línea por corchea) o a 120 |
+| `music/midi/efecto-*.mid` | Los ocho efectos. Los deslizamientos van en pitch bend y el ruido, como charles: son una aproximación |
+| `music/cpc/catdoku.aks` | La canción para Arkos Tracker 3 (AY a 1 MHz, 50 Hz): melodía en el canal A, acordes en arpegio y escobilla en el B, bajo en el C. El swing son las velocidades 17 y 10 |
+| `music/cpc/catdoku-efectos.aks` | Los ocho efectos, como instrumentos exportables |
+| `music/cpc/catdoku_music.s`, `catdoku_sfx.s` | Lo anterior exportado para el reproductor AKG, en sintaxis de `sdasz80` y con las etiquetas del CatDoku de CPC (`audio_songStart`, `audio_sfxSoundEffects`). Ocupan 1039 y 591 bytes |
+
+Orden de los efectos: gato, marca, error, victoria, borrar, pista, reloj y derrota. Arkos los numera desde 1. Los cuatro primeros coinciden con los del CatDoku de CPC.
+
+Los `.s` solo se regeneran si se indica dónde están las herramientas de Arkos Tracker 3 (3.5.1) y el perfil de CPCtelera:
+
+```sh
+ARKOS_TOOLS=.../ArkosTracker3/tools ARKOS_PROFILE=.../cpctelera/SDCC_Z80.xml npm run music
+```
+
 ## Pistas
 
 `src/core/hint.ts` es una traducción, regla a regla, de `generator/hint_model.py`, el modelo de `hint.s` del CPC. Los tests comparan las dos versiones en estados aleatorios de cada tramo y en partidas enteras resueltas con las propias pistas. Si cambia `levels.json` o el modelo, hay que regenerar `tests/fixtures/hints.json`.
@@ -90,6 +120,7 @@ gh release create v1.0.0 --target main --generate-notes
 ## Estructura
 
 - `src/core/`: reglas (`game.ts`), pistas (`hint.ts`), reto diario (`daily.ts`) y tipos. Este código no depende de React.
+- `src/audio/`: la canción, los efectos y su reproducción.
 - `src/ui/`: pantallas (menú, niveles, partida, reto diario y reglas), el tablero táctil y el gato en SVG.
 - `src/storage.ts`: el progreso.
 - `generator/`: el generador, la comprobación y los casos de prueba de las pistas.

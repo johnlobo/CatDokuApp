@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { cueFor } from '../audio/cues'
+import { sfx, useMusic } from '../audio/player'
 import {
   acknowledge,
   canUndo,
@@ -63,6 +65,17 @@ export function Game(props: Props) {
   const ended = useRef(false)
   const latest = useRef(props)
   latest.current = props
+
+  // Un efecto por cada cambio de la partida
+  const heard = useRef(game)
+  useEffect(() => {
+    const cue = cueFor(heard.current, game)
+    heard.current = game
+    if (cue) sfx(cue.sfx, cue.cats)
+  }, [game])
+
+  // Con la partida parada suena la música; mientras se juega, solo los efectos
+  useMusic(game.status === 'won' ? result !== null : game.status !== 'playing')
 
   // Reloj: avanza mientras se juega y la app está a la vista
   useEffect(() => {

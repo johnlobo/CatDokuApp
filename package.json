@@ -10,6 +10,7 @@
     "test": "vitest run",
     "check-levels": "python3 generator/check_levels.py",
     "check-daily": "python3 generator/check_daily.py",
+    "music": "node music/build.ts",
     "preview": "vite preview"
   },
   "dependencies": {
