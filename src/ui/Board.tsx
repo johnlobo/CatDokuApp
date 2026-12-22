@@ -12,7 +12,7 @@ interface Props {
   /** Dos toques o mantener pulsado: poner un gato. */
   onCat: (i: number) => void
   /** Deslizar el dedo: poner (on) o quitar las X de esas casillas. */
-  onPaint: (cells: number[], on: boolean) => void
+  onPaint: (cells: number[], on: boolean, stroke: number) => void
   /** Ola de gatos al ganar. */
   wave: boolean
 }
@@ -29,7 +29,7 @@ interface Press {
   x: number
   y: number
   /** Arrastre en curso: si pone o quita X, y las casillas ya tocadas. */
-  drag: { on: boolean; visited: Set<number> } | null
+  drag: { on: boolean; visited: Set<number>; stroke: number } | null
 }
 
 export function Board({ game, onTap, onCat, onPaint, wave }: Props) {
@@ -39,6 +39,7 @@ export function Board({ game, onTap, onCat, onPaint, wave }: Props) {
   const boardRef = useRef<HTMLDivElement>(null)
   const marksRef = useRef(marks)
   marksRef.current = marks
+  const strokes = useRef(0)
   const lastTap = useRef<{ cell: number; time: number } | null>(null)
   const [sleepy, setSleepy] = useState<number | null>(null)
   const [popped, setPopped] = useState<number | null>(null)
@@ -110,11 +111,11 @@ export function Board({ game, onTap, onCat, onPaint, wave }: Props) {
       // empieza el arrastre: la primera casilla decide si se ponen o se quitan X
       window.clearTimeout(entry.timer)
       lastTap.current = null
-      entry.drag = { on: marksRef.current[entry.cell] !== X, visited: new Set([entry.cell]) }
+      entry.drag = { on: marksRef.current[entry.cell] !== X, visited: new Set([entry.cell]), stroke: ++strokes.current }
       cells.unshift(entry.cell)
     }
     for (const j of cells) entry.drag.visited.add(j)
-    onPaint(cells, entry.drag.on)
+    onPaint(cells, entry.drag.on, entry.drag.stroke)
   }
 
   const up = () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { acknowledge, autoMarkCells, newGame, placeCat, requestHint, setX, tick, toggleX } from '../src/core/game'
+import { acknowledge, autoMarkCells, canUndo, newGame, placeCat, requestHint, setX, starsFor, tick, toggleX, undo } from '../src/core/game'
 import { ONE, TRIAL } from '../src/core/hint'
 import type { LevelPack } from '../src/core/types'
 
@@ -100,5 +100,58 @@ describe('arrastre', () => {
   it('no cambia nada si la partida no está en juego', () => {
     const s = { ...start(), status: 'mistake' as const }
     expect(setX(s, [0, 1], true)).toBe(s)
+  })
+})
+
+describe('deshacer', () => {
+  it('deshace los toques de uno en uno, del último al primero', () => {
+    let s = toggleX(toggleX(start(), wrong[0]), wrong[1])
+    s = undo(s)
+    expect([s.marks[wrong[0]], s.marks[wrong[1]]]).toEqual([2, 0])
+    s = undo(s)
+    expect(s.marks[wrong[0]]).toBe(0)
+    expect(canUndo(s)).toBe(false)
+    expect(undo(s)).toBe(s)
+  })
+
+  it('un arrastre entero se deshace de una vez, sin mezclarse con el anterior', () => {
+    let s = setX(start(), [wrong[0]], true, 1)
+    s = setX(s, [wrong[1], wrong[2]], true, 2)
+    s = setX(s, [wrong[3]], true, 2)
+    s = undo(s)
+    expect(wrong.slice(0, 4).map((i) => s.marks[i])).toEqual([2, 0, 0, 0])
+  })
+
+  it('recupera las X borradas', () => {
+    const s = toggleX(toggleX(start(), wrong[0]), wrong[0])
+    expect(undo(s).marks[wrong[0]]).toBe(2)
+  })
+
+  it('no quita gatos: tras un doble toque no queda nada que deshacer', () => {
+    const s = placeCat(toggleX(start(), sol[0]), sol[0], false)
+    expect(canUndo(s)).toBe(false)
+  })
+
+  it('no quita la X de un gato equivocado', () => {
+    const s = acknowledge(placeCat(toggleX(start(), wrong[0]), wrong[0], false))
+    expect(canUndo(s)).toBe(false)
+    expect(undo(s).marks[wrong[0]]).toBe(2)
+  })
+
+  it('no quita las X de AUTO MARK', () => {
+    const j = autoMarkCells(n, start().grid, sol[0])[0]
+    let s = toggleX(toggleX(start(), j), j) // puesta y borrada antes del gato
+    s = undo(placeCat(s, sol[0], true))
+    expect(s.marks[j]).toBe(2)
+  })
+})
+
+describe('estrellas', () => {
+  const win = (s: ReturnType<typeof start>) => sol.reduce((g, i) => placeCat(g, i, false), s)
+  it('3 sin fallos ni pistas, 2 con pistas, 1 con un fallo', () => {
+    const failed = acknowledge(placeCat(start(), wrong[0], false))
+    expect(starsFor(win(start()), rules)).toBe(3)
+    expect(starsFor(win(requestHint(start(), rules)), rules)).toBe(2)
+    expect(starsFor(win(failed), rules)).toBe(1)
   })
 })

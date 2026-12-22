@@ -1,6 +1,6 @@
 import type { LevelPack } from '../core/types'
 import { Cat, XMark } from './Cat'
-import { Button, formatTime } from './common'
+import { Button, formatTime, Stars } from './common'
 
 export function Rules({ pack, onBack }: { pack: LevelPack; onBack: () => void }) {
   return (
@@ -35,6 +35,23 @@ export function Rules({ pack, onBack }: { pack: LevelPack; onBack: () => void })
         <p>
           <b>Auto marcado</b> (en el menú) tacha la fila, la columna, la región y las vecinas de cada gato que pones.
         </p>
+        <p>
+          <b>Deshacer</b> quita tus últimas X. No deshace gatos ni las X que pone el juego.
+        </p>
+        <div className="rounded-2xl bg-panel p-3">
+          <p>Cada nivel da estrellas, y puedes repetirlo para mejorarlas:</p>
+          <ul className="mt-1">
+            <li>
+              <Stars count={3} /> sin fallos ni pistas
+            </li>
+            <li>
+              <Stars count={2} /> sin fallos, con pistas
+            </li>
+            <li>
+              <Stars count={1} /> con un fallo
+            </li>
+          </ul>
+        </div>
         <p>Los niveles se desbloquean al superar el anterior. Cada tramo tiene su límite de tiempo:</p>
         <ul className="space-y-1 rounded-2xl bg-panel p-3 text-sm">
           {pack.tiers.map((t) => (
