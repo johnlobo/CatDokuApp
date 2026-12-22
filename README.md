@@ -9,6 +9,8 @@ CatDoku para móvil: una web app (PWA) que se instala desde el navegador y funci
 - Dos toques, o mantener pulsado, ponen un gato. Un gato no se quita.
 - Cada partida tiene una vida. El primer gato equivocado la gasta: deja una X roja y el reloj se para hasta pulsar "Seguir". El segundo gato equivocado termina la partida.
 - La pista k de una partida suma k·15 s al reloj. Pedir otra vez la misma pista no cuesta: con ONE lleva a la casilla y con TRIAL pone la X.
+- Deshacer quita el último toque o arrastre de X del jugador. Los gatos y las X que pone el juego (gato equivocado, AUTO MARK, pista) no se deshacen.
+- Estrellas: 3 sin fallos ni pistas, 2 sin fallos pero con pistas, 1 con un fallo. Los niveles superados se pueden repetir desde "Niveles" y se guarda lo mejor.
 - Cada tramo tiene un límite de tiempo, el mismo que su dificultad en el CPC: 1000, 1500, 2000, 3000 y 4000 s.
 - AUTO MARK ("Auto marcado" en el menú): al poner un gato, tacha su fila, su columna, su región y sus vecinas.
 
@@ -56,7 +58,7 @@ npx pwa-assets-generator   # iconos PNG a partir de public/favicon.svg
 
 - Stack: React, Vite, TypeScript, Tailwind y `vite-plugin-pwa`.
 - `base: './'`: `dist/` funciona en cualquier carpeta del servidor.
-- El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, AUTO MARK y la partida a medias.
+- El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, estrellas, AUTO MARK y una partida a medias por nivel.
 
 ## Despliegue
 
@@ -73,7 +75,7 @@ gh release create v1.0.0 --target main --generate-notes
 ## Estructura
 
 - `src/core/`: reglas (`game.ts`), pistas (`hint.ts`) y tipos. Este código no depende de React.
-- `src/ui/`: pantallas (menú, partida y reglas), el tablero táctil y el gato en SVG.
+- `src/ui/`: pantallas (menú, niveles, partida y reglas), el tablero táctil y el gato en SVG.
 - `src/storage.ts`: el progreso.
 - `generator/`: el generador, la comprobación y los casos de prueba de las pistas.
 

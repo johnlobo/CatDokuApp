@@ -9,6 +9,7 @@ interface Props {
   total: number
   tiers: Tier[]
   onPlay: () => void
+  onLevels: () => void
   onRules: () => void
   onToggleAutoMark: () => void
   onReset: () => void
@@ -45,13 +46,14 @@ function Showcase() {
   )
 }
 
-export function Menu({ progress, total, tiers, onPlay, onRules, onToggleAutoMark, onReset }: Props) {
+export function Menu({ progress, total, tiers, onPlay, onLevels, onRules, onToggleAutoMark, onReset }: Props) {
   const [confirm, setConfirm] = useState(false)
   const done = progress.completed >= total
   const next = Math.min(progress.completed + 1, total)
   const tier = [...tiers].reverse().find((t) => t.firstLevel <= next) ?? tiers[0]
-  const resuming = progress.resume?.level === next
-  const hasProgress = progress.completed > 0 || progress.resume !== null
+  const resuming = progress.resumes[next] !== undefined
+  const hasProgress = progress.completed > 0 || Object.keys(progress.resumes).length > 0
+  const stars = Object.values(progress.stars).reduce((a, b) => a + b, 0)
 
   return (
     <div className="mx-auto flex h-full max-w-md flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
@@ -64,7 +66,7 @@ export function Menu({ progress, total, tiers, onPlay, onRules, onToggleAutoMark
         <div className="mb-2 flex items-baseline justify-between text-sm">
           <span className="font-bold text-white/80">{done ? 'Todos superados' : `${tier.name} · ${tier.n}×${tier.n}`}</span>
           <span className="tabular-nums text-white/60">
-            {progress.completed} / {total}
+            <span className="text-cpc-yellow">★ {stars}</span> · {progress.completed} / {total}
           </span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-ink">
@@ -82,7 +84,14 @@ export function Menu({ progress, total, tiers, onPlay, onRules, onToggleAutoMark
             {resuming ? `Continuar nivel ${next}` : `Jugar nivel ${next}`}
           </Button>
         )}
-        <Button onClick={onRules}>Reglas</Button>
+        <div className="flex gap-3">
+          <Button className="flex-1 !px-2" onClick={onLevels}>
+            Niveles
+          </Button>
+          <Button className="flex-1 !px-2" onClick={onRules}>
+            Reglas
+          </Button>
+        </div>
         <Button onClick={onToggleAutoMark}>
           Auto marcado: <span className="text-cpc-yellow">{progress.autoMark ? 'Sí' : 'No'}</span>
         </Button>
@@ -93,7 +102,7 @@ export function Menu({ progress, total, tiers, onPlay, onRules, onToggleAutoMark
 
       {confirm && (
         <Dialog title="¿Borrar todo el progreso?" tone="red">
-          <p className="mb-5 text-white/80">Se pierden los niveles superados, los récords y la partida a medias.</p>
+          <p className="mb-5 text-white/80">Se pierden los niveles superados, las estrellas, los récords y las partidas a medias.</p>
           <div className="flex flex-col gap-2">
             <Button
               variant="danger"

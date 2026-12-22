@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   acknowledge,
+  canUndo,
   dismissHint,
   newGame,
   placeCat,
   requestHint,
   setX,
+  starsFor,
   tick,
   toggleX,
+  undo,
   type GameState,
   type Rules,
 } from '../core/game'
 import { hintText, ONE, TRIAL } from '../core/hint'
 import type { Level, Tier } from '../core/types'
-import type { Progress, Resume } from '../storage'
+import { withoutResume, type Progress, type Resume } from '../storage'
 import { Board } from './Board'
-import { Button, Dialog, formatTime } from './common'
+import { Button, Dialog, formatTime, Stars } from './common'
 
 interface Props {
   level: Level
@@ -25,20 +28,22 @@ interface Props {
   progress: Progress
   onProgress: (p: Progress) => void
   onNext: () => void
-  onMenu: () => void
+  /** Vuelve a la pantalla desde la que se entró: el menú o los niveles. */
+  onBack: () => void
+  backLabel: string
 }
 
-function start(level: Level, tier: Tier, rules: Rules, resume: Resume | null): GameState {
+function start(level: Level, tier: Tier, rules: Rules, resume: Resume | undefined): GameState {
   const game = newGame(level, tier.timeLimit, rules)
   if (!resume || resume.level !== level.level || resume.marks.length !== game.marks.length) return game
   return { ...game, marks: resume.marks, elapsed: resume.elapsed, lives: resume.lives, hintsUsed: resume.hintsUsed }
 }
 
-export function Game({ level, tier, total, rules, progress, onProgress, onNext, onMenu }: Props) {
-  const [game, setGame] = useState(() => start(level, tier, rules, progress.resume))
+export function Game({ level, tier, total, rules, progress, onProgress, onNext, onBack, backLabel }: Props) {
+  const [game, setGame] = useState(() => start(level, tier, rules, progress.resumes[level.level]))
   const [wave, setWave] = useState(false)
   const [showWin, setShowWin] = useState(false)
-  const result = useRef<{ time: number; previous: number | undefined } | null>(null)
+  const result = useRef<{ time: number; previous: number | undefined; stars: number } | null>(null)
   const progressRef = useRef(progress)
   progressRef.current = progress
 
@@ -66,32 +71,37 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
         lives: game.lives,
         hintsUsed: game.hintsUsed,
       }
-      const old = p.resume
+      const old = p.resumes[game.level]
       if (
         old &&
-        old.level === resume.level &&
         old.elapsed === resume.elapsed &&
         old.lives === resume.lives &&
         old.hintsUsed === resume.hintsUsed &&
         old.marks.every((m, i) => m === resume.marks[i])
       )
         return
-      onProgress({ ...p, resume })
+      onProgress({ ...p, resumes: { ...p.resumes, [game.level]: resume } })
       return
     }
     if (game.status === 'won' && !result.current) {
       const time = Math.floor(game.elapsed)
       const previous = p.best[game.level]
-      result.current = { time, previous }
+      const stars = starsFor(game, rules)
+      result.current = { time, previous, stars }
       const best = previous === undefined || time < previous ? { ...p.best, [game.level]: time } : p.best
-      onProgress({ ...p, completed: Math.max(p.completed, game.level), best, resume: null })
+      onProgress({
+        ...withoutResume(p, game.level),
+        completed: Math.max(p.completed, game.level),
+        best,
+        stars: { ...p.stars, [game.level]: Math.max(stars, p.stars[game.level] ?? 0) },
+      })
       setWave(true)
       const cats = game.n
       window.setTimeout(() => setShowWin(true), cats * 90 + 600)
       return
     }
-    if ((game.status === 'lost' || game.status === 'timeup') && p.resume) onProgress({ ...p, resume: null })
-  }, [game, onProgress])
+    if ((game.status === 'lost' || game.status === 'timeup') && p.resumes[game.level]) onProgress(withoutResume(p, game.level))
+  }, [game, onProgress, rules])
 
   const retry = () => {
     result.current = null
@@ -111,8 +121,8 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
       <header className="mb-3 flex items-center gap-2">
         <button
           type="button"
-          onClick={onMenu}
-          aria-label="Volver al menú"
+          onClick={onBack}
+          aria-label="Volver"
           className="flex h-11 w-11 items-center justify-center rounded-xl bg-panel text-2xl text-white/80 active:bg-panel-2"
         >
           ‹
@@ -149,7 +159,7 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
             wave={wave}
             onTap={(i) => setGame((g) => toggleX(g, i))}
             onCat={(i) => setGame((g) => placeCat(g, i, progress.autoMark))}
-            onPaint={(cells, on) => setGame((g) => setX(g, cells, on))}
+            onPaint={(cells, on, stroke) => setGame((g) => setX(g, cells, on, stroke))}
           />
         </div>
       </div>
@@ -176,13 +186,18 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <Button
-              variant="secondary"
-              disabled={game.status !== 'playing'}
-              onClick={() => setGame((g) => requestHint(g, rules))}
-            >
-              Pista <span className="text-sm font-semibold text-cpc-yellow">+{nextCost} s</span>
-            </Button>
+            <div className="flex gap-2">
+              <Button className="flex-1 !px-2" disabled={!canUndo(game)} onClick={() => setGame((g) => undo(g))}>
+                Deshacer
+              </Button>
+              <Button
+                className="flex-1 !px-2"
+                disabled={game.status !== 'playing'}
+                onClick={() => setGame((g) => requestHint(g, rules))}
+              >
+                Pista <span className="text-sm font-semibold text-cpc-yellow">+{nextCost} s</span>
+              </Button>
+            </div>
             <p className="text-center text-xs text-white/50">Toca o desliza: X · Toca dos veces o mantén pulsado: gato</p>
           </div>
         )}
@@ -203,8 +218,8 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
             <Button variant="primary" onClick={retry}>
               Reintentar
             </Button>
-            <Button variant="ghost" onClick={onMenu}>
-              Menú
+            <Button variant="ghost" onClick={onBack}>
+              {backLabel}
             </Button>
           </div>
         </Dialog>
@@ -216,15 +231,16 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
             <Button variant="primary" onClick={retry}>
               Reintentar
             </Button>
-            <Button variant="ghost" onClick={onMenu}>
-              Menú
+            <Button variant="ghost" onClick={onBack}>
+              {backLabel}
             </Button>
           </div>
         </Dialog>
       )}
       {game.status === 'won' && showWin && result.current && (
         <Dialog title="¡Nivel superado!">
-          <p className="text-4xl font-extrabold tabular-nums">{formatTime(result.current.time)}</p>
+          <Stars count={result.current.stars} className="text-5xl" />
+          <p className="mt-2 text-4xl font-extrabold tabular-nums">{formatTime(result.current.time)}</p>
           <p className="mb-5 mt-1 text-sm font-semibold text-white/70">
             {result.current.previous === undefined || result.current.time < result.current.previous ? (
               <span className="text-cpc-yellow">¡Nuevo récord!</span>
@@ -236,8 +252,9 @@ export function Game({ level, tier, total, rules, progress, onProgress, onNext, 
             <Button variant="primary" onClick={onNext}>
               {last ? 'Terminar' : `Nivel ${level.level + 1}`}
             </Button>
-            <Button variant="ghost" onClick={onMenu}>
-              Menú
+            {result.current.stars < 3 && <Button onClick={retry}>Repetir para las 3 estrellas</Button>}
+            <Button variant="ghost" onClick={onBack}>
+              {backLabel}
             </Button>
           </div>
         </Dialog>

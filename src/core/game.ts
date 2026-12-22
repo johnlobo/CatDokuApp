@@ -12,6 +12,9 @@
  * - Cada tramo tiene su límite de tiempo; al alcanzarlo, "timeup".
  * - AUTO MARK: al poner un gato correcto se marcan con X las casillas vacías de
  *   su fila, su columna, su región y sus 8 vecinas.
+ * - Deshacer solo afecta a las X del jugador: un gato no se quita, y las X que
+ *   pone el juego (gato equivocado, AUTO MARK, pista) tampoco se deshacen.
+ * - Estrellas al ganar: 3 sin fallos ni pistas, 2 con pistas, 1 con un fallo.
  *
  * Las funciones no cambian el estado que reciben: devuelven uno nuevo.
  */
@@ -19,6 +22,13 @@ import { hint as computeHint, ONE, TRIAL, type Hint } from './hint'
 import { CAT, EMPTY, X, type Level, type Mark } from './types'
 
 export type Status = 'playing' | 'mistake' | 'won' | 'lost' | 'timeup'
+
+/** Un cambio de X del jugador que se puede deshacer: [casilla, lo que había]. */
+export interface Change {
+  /** Arrastre al que pertenece, o null si fue un toque. */
+  stroke: number | null
+  cells: [number, Mark][]
+}
 
 export interface GameState {
   level: number
@@ -38,6 +48,8 @@ export interface GameState {
   focus: number | null
   /** Última casilla con un gato equivocado. */
   wrong: number | null
+  /** Cambios de X del jugador, del más antiguo al más reciente. */
+  history: Change[]
 }
 
 export interface Rules {
@@ -61,6 +73,7 @@ export function newGame(level: Level, timeLimit: number, rules: Rules): GameStat
     hint: null,
     focus: null,
     wrong: null,
+    history: [],
   }
 }
 
@@ -86,41 +99,86 @@ function quiet(s: GameState): GameState {
   return s.hint || s.focus !== null ? { ...s, hint: null, focus: null } : s
 }
 
+/** Quita del historial las casillas que ha marcado el juego: ya no se deshacen. */
+function forget(history: Change[], cells: readonly number[]): Change[] {
+  if (!history.length || !cells.length) return history
+  const gone = new Set(cells)
+  return history
+    .map((h) => ({ ...h, cells: h.cells.filter(([i]) => !gone.has(i)) }))
+    .filter((h) => h.cells.length > 0)
+}
+
 export function placeCat(s: GameState, i: number, autoMark: boolean): GameState {
   if (s.status !== 'playing' || s.marks[i] === CAT) return s
   const marks = s.marks.slice()
   if (!isSolution(s, i)) {
     marks[i] = X
-    if (s.lives > 0) return { ...quiet(s), marks, lives: s.lives - 1, status: 'mistake', wrong: i }
-    return { ...quiet(s), marks, status: 'lost', wrong: i }
+    const history = forget(s.history, [i])
+    if (s.lives > 0) return { ...quiet(s), marks, history, lives: s.lives - 1, status: 'mistake', wrong: i }
+    return { ...quiet(s), marks, history, status: 'lost', wrong: i }
   }
   marks[i] = CAT
-  if (autoMark) for (const j of autoMarkCells(s.n, s.grid, i)) if (marks[j] === EMPTY) marks[j] = X
+  const auto = autoMark ? autoMarkCells(s.n, s.grid, i).filter((j) => marks[j] === EMPTY) : []
+  for (const j of auto) marks[j] = X
   const won = s.solution.every(([r, c]) => marks[r * s.n + c] === CAT)
-  return { ...quiet(s), marks, status: won ? 'won' : 'playing', wrong: null }
+  return { ...quiet(s), marks, history: forget(s.history, [i, ...auto]), status: won ? 'won' : 'playing', wrong: null }
 }
 
 export function toggleX(s: GameState, i: number): GameState {
   if (s.status !== 'playing' || s.marks[i] === CAT) return s
   const marks = s.marks.slice()
   marks[i] = marks[i] === X ? EMPTY : X
-  return { ...quiet(s), marks }
+  return { ...quiet(s), marks, history: [...s.history, { stroke: null, cells: [[i, s.marks[i]]] }] }
 }
 
 /**
  * Arrastre: pone (on) o quita las X de esas casillas. Las que tienen un gato
- * no cambian. Devuelve el mismo estado si nada cambia.
+ * no cambian. Devuelve el mismo estado si nada cambia. Las llamadas con el
+ * mismo stroke son un solo arrastre y se deshacen juntas.
  */
-export function setX(s: GameState, cells: readonly number[], on: boolean): GameState {
+export function setX(s: GameState, cells: readonly number[], on: boolean, stroke: number | null = null): GameState {
   if (s.status !== 'playing') return s
   const want: Mark = on ? X : EMPTY
   let marks: Mark[] | null = null
+  const changed: [number, Mark][] = []
   for (const i of cells) {
     if (s.marks[i] === CAT || s.marks[i] === want) continue
     marks ??= s.marks.slice()
+    changed.push([i, marks[i]])
     marks[i] = want
   }
-  return marks ? { ...quiet(s), marks } : s
+  if (!marks) return s
+  const last = s.history.at(-1)
+  const history =
+    stroke !== null && last?.stroke === stroke
+      ? [...s.history.slice(0, -1), { stroke, cells: [...last.cells, ...changed] }]
+      : [...s.history, { stroke, cells: changed }]
+  return { ...quiet(s), marks, history }
+}
+
+/** Lo que cambiaría de verdad al deshacer h (un gato puesto después no se toca). */
+function pending(s: GameState, h: Change): [number, Mark][] {
+  return h.cells.filter(([i, before]) => s.marks[i] !== CAT && s.marks[i] !== before)
+}
+
+export function canUndo(s: GameState): boolean {
+  return s.status === 'playing' && s.history.some((h) => pending(s, h).length > 0)
+}
+
+/** Deshace el último toque o arrastre de X que todavía tenga efecto. */
+export function undo(s: GameState): GameState {
+  if (!canUndo(s)) return s
+  let k = s.history.length - 1
+  while (!pending(s, s.history[k]).length) k--
+  const marks = s.marks.slice()
+  for (const [i, before] of pending(s, s.history[k])) marks[i] = before
+  return { ...quiet(s), marks, history: s.history.slice(0, k) }
+}
+
+/** Estrellas de una partida ganada. */
+export function starsFor(s: GameState, rules: Rules): 1 | 2 | 3 {
+  if (s.lives < rules.lives) return 1
+  return s.hintsUsed > 0 ? 2 : 3
 }
 
 /** El jugador ha visto el aviso del gato equivocado: sigue la partida. */
@@ -136,7 +194,7 @@ export function requestHint(s: GameState, rules: Rules): GameState {
     if (s.hint.kind === TRIAL && s.hint.target !== null) {
       const marks = s.marks.slice()
       marks[s.hint.target] = X
-      return { ...s, marks, hint: null, focus: null }
+      return { ...s, marks, history: forget(s.history, [s.hint.target]), hint: null, focus: null }
     }
     return s
   }

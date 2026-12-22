@@ -16,27 +16,50 @@ export interface Progress {
   completed: number
   /** Mejor tiempo de cada nivel superado, en segundos. */
   best: Record<number, number>
+  /** Más estrellas conseguidas en cada nivel. Falta en los superados antes de que hubiera estrellas. */
+  stars: Record<number, number>
   autoMark: boolean
-  /** La partida a medias, si la hay. */
-  resume: Resume | null
+  /** Partidas a medias, por nivel. */
+  resumes: Record<number, Resume>
 }
 
-export const EMPTY_PROGRESS: Progress = { completed: 0, best: {}, autoMark: false, resume: null }
+export const EMPTY_PROGRESS: Progress = { completed: 0, best: {}, stars: {}, autoMark: false, resumes: {} }
 
-export function loadProgress(): Progress {
+function record<T>(value: unknown): Record<number, T> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<number, T>) : {}
+}
+
+export function parseProgress(raw: string | null): Progress {
   try {
-    const raw = localStorage.getItem(KEY)
     if (!raw) return { ...EMPTY_PROGRESS }
-    const data = JSON.parse(raw) as Partial<Progress>
+    const data = JSON.parse(raw) as Partial<Progress> & { resume?: Resume | null }
+    // Hasta la v1.1 solo se guardaba una partida a medias, en `resume`
+    const old = data.resume ? { [data.resume.level]: data.resume } : {}
     return {
       completed: Number.isInteger(data.completed) ? data.completed! : 0,
-      best: data.best && typeof data.best === 'object' ? data.best : {},
+      best: record<number>(data.best),
+      stars: record<number>(data.stars),
       autoMark: !!data.autoMark,
-      resume: data.resume ?? null,
+      resumes: { ...old, ...record<Resume>(data.resumes) },
     }
   } catch {
     return { ...EMPTY_PROGRESS }
   }
+}
+
+export function loadProgress(): Progress {
+  try {
+    return parseProgress(localStorage.getItem(KEY))
+  } catch {
+    return { ...EMPTY_PROGRESS }
+  }
+}
+
+export function withoutResume(p: Progress, level: number): Progress {
+  if (!p.resumes[level]) return p
+  const resumes = { ...p.resumes }
+  delete resumes[level]
+  return { ...p, resumes }
 }
 
 export function saveProgress(p: Progress): void {

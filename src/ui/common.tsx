@@ -39,6 +39,19 @@ export function Button({
   )
 }
 
+/** Las estrellas de un nivel, de 0 a 3. */
+export function Stars({ count, className = '' }: { count: number; className?: string }) {
+  return (
+    <span className={`whitespace-nowrap ${className}`} role="img" aria-label={`${count} de 3 estrellas`}>
+      {[1, 2, 3].map((k) => (
+        <span key={k} className={k <= count ? 'text-cpc-yellow' : 'text-white/20'}>
+          ★
+        </span>
+      ))}
+    </span>
+  )
+}
+
 /** Ventana sobre la pantalla (nivel superado, sin vidas, tiempo agotado...). */
 export function Dialog({ title, children, tone = 'yellow' }: { title: string; children: ReactNode; tone?: 'yellow' | 'red' }) {
   return (
