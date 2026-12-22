@@ -53,7 +53,7 @@ export const EFFECTS: Effect[] = [
   },
   { name: 'borrar', segments: [note(0, 3, 72, [12, 5], 65)] },
   { name: 'pista', segments: [note(0, 5, 76, [13, 9]), note(5, 13, 83, [13, 2])] },
-  { name: 'reloj', segments: [note(0, 2, 88, [10, 6])] },
+  { name: 'reloj', segments: [note(0, 2, 88, [15, 12])] },
   {
     name: 'derrota',
     segments: [note(0, 8, 67, [13, 9]), note(10, 8, 66, [13, 9]), note(20, 8, 65, [13, 9]), note(30, 30, 64, [13, 2], 59)],
