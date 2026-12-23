@@ -68,7 +68,7 @@ Partidas en directo en salas privadas, con un código o un enlace (`#sala=K7PQM`
 - **Carrera** (2 a 8 jugadores): cada uno en su tablero. De los rivales se ve cuántos gatos llevan, pero no dónde.
 - **Conquista** (2 a 4): un tablero para todos. El gato es de quien lo encuentra primero, y a los demás les sale en gris.
 
-Un gato equivocado deja 5 segundos sin poder poner otro. Se juega a 1, 3 o 5 rondas en tableros de 6×6 a 9×9 que no están entre los niveles ni los retos.
+Un gato equivocado deja el tablero gris y sin poder jugar 5 segundos. Gana la partida quien antes gane 1, 2, 3 o 4 rondas, en tableros de 6×6 a 9×9 que no están entre los niveles ni los retos.
 
 El servidor es otro proyecto, [LoboPlay](https://github.com/johnlobo/LoboPlay), en `/partidas/catdoku` de la misma web. Es quien valida los gatos; las X no salen del móvil. `src/net/protocol.ts` y `src/net/catdoku.ts` son copias de sus ficheros `src/protocol.ts` y `src/games/catdoku/protocol.ts`: se cambian allí y se copian aquí.
 

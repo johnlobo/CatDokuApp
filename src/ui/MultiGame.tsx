@@ -62,8 +62,8 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
         <div className="min-w-0 flex-1">
           <div className="whitespace-nowrap text-lg font-extrabold leading-tight">{options.mode === 'race' ? 'Carrera' : 'Conquista'}</div>
           <div className="truncate text-sm text-white/60">
-            {options.rounds > 1 ? `Ronda ${room.round} de ${options.rounds} · ` : ''}
             {options.n}×{options.n}
+            {options.wins > 1 ? ` · Ronda ${room.round}` : ''}
           </div>
         </div>
         {phase === 'playing' && (
@@ -93,7 +93,7 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
         />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-4" role="timer">
-          <div className="text-xl font-bold text-white/70">{options.rounds > 1 ? `Ronda ${room.round}` : 'Preparados'}</div>
+          <div className="text-xl font-bold text-white/70">{options.wins > 1 ? `Ronda ${room.round}` : 'Preparados'}</div>
           <div key={seconds} className="cat-pop text-9xl font-black tabular-nums text-cpc-yellow drop-shadow-[0_5px_0_#800000]">
             {Math.min(3, Math.max(1, seconds))}
           </div>
@@ -132,7 +132,7 @@ function Players({ room, you }: { room: Room; you: number }) {
       {players.map((p) => (
         <li
           key={p.id}
-          aria-label={`${p.nick}: ${p.score} gatos${options.rounds > 1 ? `, ${p.points} rondas` : ''}${p.online ? '' : ', sin conexión'}`}
+          aria-label={`${p.nick}: ${p.score} gatos${options.wins > 1 ? `, ${p.points} de ${options.wins} rondas` : ''}${p.online ? '' : ', sin conexión'}`}
           className={`relative overflow-hidden rounded-xl bg-panel px-1.5 py-1 ${p.id === you ? 'ring-2 ring-white/70' : ''} ${p.online ? '' : 'opacity-45'}`}
         >
           <div className="flex items-center gap-1">
@@ -141,7 +141,7 @@ function Players({ room, you }: { room: Room; you: number }) {
               <div className="truncate text-xs font-bold text-white/80">{p.nick}</div>
               <div className="flex items-baseline justify-between text-sm font-extrabold tabular-nums">
                 {p.playing ? p.score : <span className="text-xs font-semibold text-white/50">espera</span>}
-                <span className="text-[11px] tracking-tighter text-cpc-yellow">{'★'.repeat(p.points)}</span>
+                {options.wins > 1 && <span className="text-xs text-cpc-yellow">{p.points}/{options.wins}★</span>}
               </div>
             </div>
           </div>
@@ -191,7 +191,8 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
   const blocked = useLeft(until)
   const playing = room.phase === 'playing'
   const me = room.players.find((p) => p.id === you)
-  const canPlay = playing && !!me?.playing
+  const locked = playing && blocked > 0
+  const canPlay = playing && !!me?.playing && !locked
 
   useEffect(() => {
     onWrong.current = (event) => {
@@ -251,7 +252,8 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
       <div className="flex flex-1 items-center justify-center">
         <div className="w-full max-w-[min(100%,calc(100dvh-310px))]">
           <Board
-            game={canPlay ? game : { ...game, status: 'won' }}
+            locked={locked}
+            game={canPlay || locked ? game : { ...game, status: 'won' }}
             wave={!playing && won}
             owners={owners}
             missed={match.solution?.filter((i) => !owners.has(i))}
@@ -272,7 +274,7 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
           </p>
         ) : (
           <div className="flex flex-col gap-2">
-            {blocked > 0 ? (
+            {locked ? (
               <div role="status" className="relative overflow-hidden rounded-2xl bg-[#6e0d12] px-5 py-3.5 text-center text-lg font-bold">
                 <div className="absolute inset-y-0 left-0 bg-[#c0262d]" style={{ width: `${Math.min(100, blocked / 50)}%` }} />
                 <span className="relative">Ahí no hay gato. Espera {Math.ceil(blocked / 1000)} s</span>

@@ -1,5 +1,5 @@
 /** Lo que se recuerda del multijugador: apodo, últimos ajustes y la partida abierta. */
-import { MODES, ROUNDS, SIZES, type Options } from './catdoku'
+import { MODES, SIZES, WINS, type Options } from './catdoku'
 import type { Seat } from './connection'
 
 const KEY = 'catdoku.multi'
@@ -12,13 +12,13 @@ interface Saved {
   seat: (Seat & { at: number }) | null
 }
 
-const FRESH: Saved = { nick: '', options: { mode: 'race', n: 7, rounds: 3 }, seat: null }
+const FRESH: Saved = { nick: '', options: { mode: 'race', n: 7, wins: 2 }, seat: null }
 
 export function parseSaved(raw: string | null): Saved {
   try {
     const data = JSON.parse(raw ?? 'null') as Partial<Saved> | null
     const o = data?.options
-    const valid = !!o && MODES.includes(o.mode) && SIZES.some((n) => n === o.n) && ROUNDS.some((r) => r === o.rounds)
+    const valid = !!o && MODES.includes(o.mode) && SIZES.some((n) => n === o.n) && WINS.some((w) => w === o.wins)
     return {
       nick: typeof data?.nick === 'string' ? data.nick : '',
       options: valid ? o : FRESH.options,

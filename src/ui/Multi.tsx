@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useMusic } from '../audio/player'
-import { MAX_PLAYERS, MODES, ROUNDS, SIZES, type Mode, type Options, type Wrong } from '../net/catdoku'
+import { MAX_PLAYERS, MODES, SIZES, WINS, type Mode, type Options, type Wrong } from '../net/catdoku'
 import { Connection, type Problem, type Snapshot } from '../net/connection'
 import { cleanNick, CODE_LENGTH, MIN_PLAYERS, NICK_MAX, parseCode, type PlayerView } from '../net/protocol'
 import { loadSaved, openSeat, save } from '../net/saved'
@@ -25,7 +25,7 @@ const PROBLEMS: Record<Problem, string> = {
 }
 
 const describe = (o: Options) =>
-  `${MODE_TEXT[o.mode].name} · ${o.n}×${o.n} · ${o.rounds === 1 ? '1 ronda' : `${o.rounds} rondas`}`
+  `${MODE_TEXT[o.mode].name} · ${o.n}×${o.n} · ${o.wins === 1 ? '1 ronda' : `gana quien llegue a ${o.wins} rondas`}`
 
 function serverUrl(): string {
   const url = new URL('partidas/catdoku', location.origin + location.pathname)
@@ -251,11 +251,11 @@ function OptionsForm({ options, players, onChange }: { options: Options; players
         </div>
       </div>
       <div>
-        <div className="mb-1.5 text-sm font-bold text-white/70">Rondas</div>
+        <div className="mb-1.5 text-sm font-bold text-white/70">Rondas que hay que ganar</div>
         <div className="flex gap-2">
-          {ROUNDS.map((rounds) => (
-            <Choice key={rounds} on={options.rounds === rounds} onClick={() => onChange({ ...options, rounds })}>
-              {rounds}
+          {WINS.map((wins) => (
+            <Choice key={wins} on={options.wins === wins} onClick={() => onChange({ ...options, wins })}>
+              {wins}
             </Choice>
           ))}
         </div>
@@ -331,8 +331,8 @@ function Lobby({ state, connection, onLeave }: { state: Snapshot; connection: Co
         </div>
       )}
       <p className="text-center text-sm leading-relaxed text-white/60">
-        Un gato por fila, columna y color, y sin tocarse. Un toque pone una X; dos toques, un gato. Si fallas, estás 5 segundos sin
-        poder poner más.
+        Un gato por fila, columna y color, y sin tocarse. Un toque pone una X; dos toques, un gato. Si fallas, el tablero se
+        queda gris y no puedes jugar en 5 segundos.
       </p>
     </Page>
   )
