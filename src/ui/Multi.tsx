@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useMusic } from '../audio/player'
-import { MAX_PLAYERS, MODES, SIZES, WINS, type Mode, type Options, type Wrong } from '../net/catdoku'
+import { MAX_PLAYERS, MODES, SIZES, WINS, type Options, type Wrong } from '../net/catdoku'
 import { Connection, type Problem, type Snapshot } from '../net/connection'
-import { cleanNick, CODE_LENGTH, MIN_PLAYERS, NICK_MAX, parseCode, type PlayerView } from '../net/protocol'
+import { cleanNick, CODE_LENGTH, MIN_PLAYERS, NICK_MAX, parseCode, type FriendView, type PlayerView } from '../net/protocol'
+import { home, serverUrl } from '../net/home'
 import { loadSaved, openSeat, save } from '../net/saved'
 import { Cat } from './Cat'
 import { Button, ShareButton } from './common'
+import { Friend, StatsPage, useHome } from './Friends'
+import { describe, MODE_TEXT } from './modes'
 import { MultiGame, Offline } from './MultiGame'
 import { PLAYER_COLORS } from './palette'
-
-const MODE_TEXT: Record<Mode, { name: string; text: string }> = {
-  race: { name: 'Carrera', text: 'Cada uno en su tablero. Gana quien antes lo complete.' },
-  conquest: { name: 'Conquista', text: 'Un tablero para todos. Cada gato es de quien lo encuentra primero.' },
-}
 
 const PROBLEMS: Record<Problem, string> = {
   offline: 'No se puede conectar con el servidor de partidas. Comprueba tu conexión.',
@@ -22,15 +20,6 @@ const PROBLEMS: Record<Problem, string> = {
   version: 'Hay una versión nueva de CatDoku. Cierra la app y vuelve a abrirla.',
   replaced: 'Esta partida se ha abierto en otra pestaña.',
   restart: 'El servidor se ha reiniciado y la partida se ha perdido.',
-}
-
-const describe = (o: Options) =>
-  `${MODE_TEXT[o.mode].name} · ${o.n}×${o.n} · ${o.wins === 1 ? '1 ronda' : `gana quien llegue a ${o.wins} rondas`}`
-
-function serverUrl(): string {
-  const url = new URL('partidas/catdoku', location.origin + location.pathname)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  return url.href
 }
 
 interface Props {
@@ -52,10 +41,16 @@ export function Multi({ invite, autoMark, onBack }: Props) {
   )
   const state = useSyncExternalStore(connection.subscribe, connection.get)
   const { room } = state
+  /** A quién se invita en cuanto exista la sala. */
+  const [guest, setGuest] = useState<FriendView | null>(null)
 
   useEffect(() => {
     const seat = openSeat()
     if (seat && (!invite || invite === seat.code)) connection.resume(seat)
+    else if (invite && home.accepted === invite) {
+      const { nick } = loadSaved()
+      if (nick) connection.join(invite, nick, home.key())
+    }
     const visible = () => {
       if (document.visibilityState === 'visible') connection.wake()
     }
@@ -73,6 +68,7 @@ export function Multi({ invite, autoMark, onBack }: Props) {
   const seated = room !== null
   useEffect(() => {
     if (!seated) return
+    home.joined()
     const id = window.setInterval(() => {
       const { seat } = loadSaved()
       if (seat) save({ seat: { ...seat, at: Date.now() } })
@@ -89,8 +85,8 @@ export function Multi({ invite, autoMark, onBack }: Props) {
 
   if (room && room.phase !== 'lobby')
     return <MultiGame state={state} connection={connection} onWrong={onWrong} autoMark={autoMark} onLeave={leave} />
-  if (room) return <Lobby state={state} connection={connection} onLeave={leave} />
-  return <Entrance state={state} connection={connection} invite={invite} onBack={onBack} />
+  if (room) return <Lobby guest={guest} state={state} connection={connection} onLeave={leave} />
+  return <Entrance guest={guest} onGuest={setGuest} state={state} connection={connection} invite={invite} onBack={onBack} />
 }
 
 function Page({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
@@ -107,18 +103,24 @@ const FIELD =
   'w-full rounded-xl bg-ink px-4 py-3 text-lg font-bold text-white outline-none ring-1 ring-white/20 placeholder:font-semibold placeholder:text-white/35 focus:ring-2 focus:ring-cpc-yellow'
 
 interface EntranceProps {
+  guest: FriendView | null
+  onGuest: (guest: FriendView | null) => void
   state: Snapshot
   connection: Connection
   invite: string | null
   onBack: () => void
 }
 
-function Entrance({ state, connection, invite, onBack }: EntranceProps) {
+function Entrance({ guest, onGuest, state, connection, invite, onBack }: EntranceProps) {
   const [saved] = useState(loadSaved)
   const [nick, setNick] = useState(saved.nick)
   const [options, setOptions] = useState(saved.options)
   const [code, setCode] = useState(invite ?? '')
   const [creating, setCreating] = useState(false)
+  const [stats, setStats] = useState(false)
+  const { me } = useHome()
+  const friends = me?.friends ?? []
+  const here = friends.filter((f) => f.state !== 'off')
   const busy = state.status !== 'idle'
   const name = cleanNick(nick)
   const wanted = parseCode(code)
@@ -128,11 +130,25 @@ function Entrance({ state, connection, invite, onBack }: EntranceProps) {
     go()
   }
 
+  if (stats)
+    return (
+      <Page
+        title="Tus partidas"
+        footer={
+          <Button variant="ghost" onClick={() => setStats(false)}>
+            Atrás
+          </Button>
+        }
+      >
+        <StatsPage />
+      </Page>
+    )
+
   return (
     <Page
       title="Multijugador"
       footer={
-        <Button variant="ghost" onClick={creating ? () => setCreating(false) : onBack}>
+        <Button variant="ghost" onClick={creating ? () => (setCreating(false), onGuest(null)) : onBack}>
           {creating ? 'Atrás' : 'Menú'}
         </Button>
       }
@@ -162,9 +178,9 @@ function Entrance({ state, connection, invite, onBack }: EntranceProps) {
             className="w-full"
             variant="primary"
             disabled={!name || busy}
-            onClick={() => enter(() => connection.create(name, options))}
+            onClick={() => enter(() => connection.create(name, options, home.key()))}
           >
-            {busy ? 'Conectando…' : 'Crear sala'}
+            {busy ? 'Conectando…' : guest ? `Crear sala e invitar a ${guest.nick}` : 'Crear sala'}
           </Button>
         </>
       ) : (
@@ -173,7 +189,7 @@ function Entrance({ state, connection, invite, onBack }: EntranceProps) {
             className="rounded-2xl bg-panel p-4"
             onSubmit={(e) => {
               e.preventDefault()
-              if (wanted && name && !busy) enter(() => connection.join(wanted, name))
+              if (wanted && name && !busy) enter(() => connection.join(wanted, name, home.key()))
             }}
           >
             <label className="block">
@@ -197,13 +213,39 @@ function Entrance({ state, connection, invite, onBack }: EntranceProps) {
               className="mt-3 w-full"
               variant={wanted ? 'primary' : 'secondary'}
               disabled={!wanted || !name || busy}
-              onClick={() => wanted && enter(() => connection.join(wanted, name))}
+              onClick={() => wanted && enter(() => connection.join(wanted, name, home.key()))}
             >
               {busy ? 'Conectando…' : 'Entrar en la sala'}
             </Button>
           </form>
           <Button className="w-full" variant={wanted ? 'secondary' : 'primary'} disabled={!name || busy} onClick={() => setCreating(true)}>
             Crear una sala
+          </Button>
+          {here.length > 0 && (
+            <section>
+              <h2 className="mb-1.5 text-sm font-bold text-white/70">Compañeros en línea</h2>
+              <ul className="space-y-2">
+                {here.map((f) => (
+                  <Friend key={f.pid} friend={f}>
+                    {f.state === 'on' && (
+                      <Button
+                        className="!px-3 !py-2 !text-base"
+                        disabled={!name || busy}
+                        onClick={() => {
+                          onGuest(f)
+                          setCreating(true)
+                        }}
+                      >
+                        Invitar
+                      </Button>
+                    )}
+                  </Friend>
+                ))}
+              </ul>
+            </section>
+          )}
+          <Button className="w-full" onClick={() => setStats(true)}>
+            Estadísticas y compañeros
           </Button>
           {!name && <p className="text-center text-sm text-white/60">Escribe un apodo para empezar.</p>}
         </>
@@ -264,14 +306,30 @@ function OptionsForm({ options, players, onChange }: { options: Options; players
   )
 }
 
-function Lobby({ state, connection, onLeave }: { state: Snapshot; connection: Connection; onLeave: () => void }) {
+function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null; state: Snapshot; connection: Connection; onLeave: () => void }) {
   const [editing, setEditing] = useState(false)
+  const [invited, setInvited] = useState<string[]>([])
+  const { me } = useHome()
   const room = state.room!
   const mine = room.host === state.you
   const host = room.players.find((p) => p.id === room.host)
   const ready = room.players.filter((p) => p.online).length >= MIN_PLAYERS
   const link = `${location.origin}${location.pathname}#sala=${room.code}`
   const online = state.status === 'online'
+  const callable = (me?.friends ?? []).filter((f) => f.state === 'on' && !room.players.some((p) => p.pid === f.pid))
+
+  const invite = (pid: string) => {
+    connection.send({ t: 'invite', to: pid })
+    setInvited((list) => [...list, pid])
+    // Pasado un rato se puede volver a llamar
+    window.setTimeout(() => setInvited((list) => list.filter((p) => p !== pid)), 15_000)
+  }
+  const called = useRef(false)
+  useEffect(() => {
+    if (!guest || called.current || room.players.length > 1) return
+    called.current = true
+    invite(guest.pid)
+  })
 
   return (
     <Page
@@ -308,6 +366,17 @@ function Lobby({ state, connection, onLeave }: { state: Snapshot; connection: Co
           </li>
         ))}
       </ul>
+      {callable.length > 0 && (
+        <ul className="space-y-2">
+          {callable.map((f) => (
+            <Friend key={f.pid} friend={f}>
+              <Button className="!px-3 !py-2 !text-base" disabled={!online || invited.includes(f.pid)} onClick={() => invite(f.pid)}>
+                {invited.includes(f.pid) ? 'Invitado' : 'Invitar'}
+              </Button>
+            </Friend>
+          ))}
+        </ul>
+      )}
       {mine && editing ? (
         <OptionsForm
           options={room.options}

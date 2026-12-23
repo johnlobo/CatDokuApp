@@ -8,6 +8,7 @@ import type { PlayerView } from '../net/protocol'
 import { Board } from './Board'
 import { Cat } from './Cat'
 import { Button, Dialog, formatTime } from './common'
+import { useHome, Versus } from './Friends'
 import { PLAYER_COLORS } from './palette'
 
 /** Milisegundos que faltan para `deadline` (performance.now()); se vuelve a pintar cada décima. */
@@ -301,6 +302,7 @@ type ResultProps = Pick<RoundProps, 'room' | 'you' | 'at' | 'online' | 'connecti
 
 function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
   const left = useLeft(room.left === null ? null : at + room.left)
+  const { me } = useHome()
   const winner = room.players.find((p) => p.id === room.roundWinner)
   if (room.phase === 'roundEnd')
     return (
@@ -322,10 +324,20 @@ function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
         : `Gana ${champions[0].nick}`
   const others = room.players.filter((p) => p.online).length > 1
   const host = room.players.find((p) => p.id === room.host)
+  const rivals = (me?.friends ?? []).filter((f) => room.players.some((p) => p.pid === f.pid))
   const small = '!px-2 !py-2.5 !text-base'
   return (
     <div className="fade-up rounded-2xl bg-panel p-3 text-center ring-1 ring-cpc-yellow/40">
       <p className="mb-2 text-xl font-extrabold text-cpc-yellow">{title}</p>
+      {rivals.length > 0 && (
+        <p className="-mt-1 mb-2 flex flex-wrap justify-center gap-x-4 text-sm text-white/70">
+          {rivals.map((f) => (
+            <span key={f.pid}>
+              Tú <Versus friend={f} /> {f.nick}
+            </span>
+          ))}
+        </p>
+      )}
       {room.host === you ? (
         <div className="flex gap-2">
           <Button className={`flex-1 ${small}`} variant="primary" disabled={!others || !online} onClick={() => connection.send({ t: 'start' })}>

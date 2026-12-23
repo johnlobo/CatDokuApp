@@ -61,12 +61,12 @@ export class Connection {
 
   get = () => this.snapshot
 
-  create(nick: string, options: Options): void {
-    this.enter({ t: 'create', v: PROTOCOL, nick, options })
+  create(nick: string, options: Options, key: string): void {
+    this.enter({ t: 'create', v: PROTOCOL, nick, options, key })
   }
 
-  join(code: string, nick: string): void {
-    this.enter({ t: 'join', v: PROTOCOL, code, nick })
+  join(code: string, nick: string, key: string): void {
+    this.enter({ t: 'join', v: PROTOCOL, code, nick, key })
   }
 
   /** Vuelve a una partida de antes de cerrar la app. */

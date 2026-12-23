@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { canUndo, newGame, receiveCats, rejectCat, toggleX, undo } from '../src/core/game'
 import { CAT, EMPTY, X, type LevelPack } from '../src/core/types'
+import { parsePlayer } from '../src/net/home'
 import { parseSaved } from '../src/net/saved'
+import { onlineText } from '../src/ui/Friends'
 
 const pack: LevelPack = JSON.parse(readFileSync(new URL('../public/levels.json', import.meta.url), 'utf8'))
 // Como en una partida: la app no conoce la solución
@@ -42,5 +44,21 @@ describe('lo guardado', () => {
     expect(parseSaved(JSON.stringify(good))).toEqual(good)
     for (const raw of [null, '{', '5', '{"options":{"mode":"x","n":7,"wins":5},"seat":{"code":1}}'])
       expect(parseSaved(raw)).toEqual({ nick: '', options: { mode: 'race', n: 7, wins: 2 }, seat: null })
+  })
+})
+
+describe('compañeros', () => {
+  it('la clave del móvil solo vale entera', () => {
+    const key = 'k'.repeat(43)
+    expect(parsePlayer(JSON.stringify({ key }))).toEqual({ key, hidden: false })
+    expect(parsePlayer(JSON.stringify({ key, hidden: true }))?.hidden).toBe(true)
+    for (const raw of [null, '{', '{"key":5}', '{"key":"corta"}']) expect(parsePlayer(raw)).toBeNull()
+  })
+
+  it('el menú dice quién está', () => {
+    const friend = (nick: string, state: 'on' | 'busy' | 'off') => ({ pid: nick, nick, state, won: 0, lost: 0 })
+    expect(onlineText([friend('Beto', 'off')])).toBeNull()
+    expect(onlineText([friend('Beto', 'busy'), friend('Ana', 'off')])).toBe('Beto está en línea')
+    expect(onlineText([friend('Beto', 'on'), friend('Ana', 'busy')])).toBe('2 compañeros en línea')
   })
 })

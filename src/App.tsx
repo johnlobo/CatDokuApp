@@ -3,9 +3,11 @@ import { setAudioOptions, useAudioUnlock, useMusic } from './audio/player'
 import { dailyLevel, dayNumber, type DailyPack } from './core/daily'
 import type { LevelPack } from './core/types'
 import { parseCode } from './net/protocol'
+import { home } from './net/home'
 import { openSeat } from './net/saved'
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type Progress } from './storage'
 import { DailyDone, DailyGame } from './ui/Daily'
+import { InviteBanner } from './ui/Friends'
 import { LevelGame } from './ui/LevelGame'
 import { Levels } from './ui/Levels'
 import { Menu } from './ui/Menu'
@@ -20,7 +22,7 @@ type Screen =
   | { name: 'dailyGame'; day: number }
   | { name: 'rules' }
   | { name: 'tutorial' }
-  | { name: 'multi'; invite: string | null }
+  | { name: 'multi'; invite: string | null; run: number }
   | { name: 'game'; level: number; run: number; from: Home }
 
 /** La hora, al día cada medio minuto y al volver a la app: a medianoche cambia el reto. */
@@ -49,11 +51,21 @@ const invited = takeInvite()
 
 function firstScreen(tutorial: boolean): Screen {
   // Con amigos esperando no se empieza por el tutorial
-  if (invited || openSeat()) return { name: 'multi', invite: invited }
+  if (invited || openSeat()) return { name: 'multi', invite: invited, run: 0 }
   return { name: tutorial ? 'menu' : 'tutorial' }
 }
 
 export default function App() {
+  useEffect(() => home.run(), [])
+  return (
+    <>
+      <Screens />
+      <InviteBanner />
+    </>
+  )
+}
+
+function Screens() {
   const [pack, setPack] = useState<LevelPack | null>(null)
   const [daily, setDaily] = useState<DailyPack | null>(null)
   const [error, setError] = useState(false)
@@ -68,7 +80,7 @@ export default function App() {
   useEffect(() => {
     const onHash = () => {
       const invite = takeInvite()
-      if (invite) setScreen({ name: 'multi', invite })
+      if (invite) setScreen({ name: 'multi', invite, run: Date.now() })
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -122,7 +134,7 @@ export default function App() {
     )
   }
   if (screen.name === 'multi')
-    return <Multi key={screen.invite} invite={screen.invite} autoMark={progress.autoMark} onBack={menu} />
+    return <Multi key={screen.run} invite={screen.invite} autoMark={progress.autoMark} onBack={menu} />
   if (screen.name === 'rules') return <Rules pack={pack} onTutorial={() => setScreen({ name: 'tutorial' })} onBack={menu} />
   if (screen.name === 'dailyGame' && daily)
     return (
@@ -176,7 +188,7 @@ export default function App() {
       onPlay={() => play(next, 'menu')}
       onLevels={() => setScreen({ name: 'levels' })}
       onRules={() => setScreen({ name: 'rules' })}
-      onMulti={() => setScreen({ name: 'multi', invite: null })}
+      onMulti={() => setScreen({ name: 'multi', invite: null, run: Date.now() })}
       onToggle={(option) => update((p) => ({ ...p, [option]: !p[option] }))}
       onReset={() => update((p) => ({ ...EMPTY_PROGRESS, autoMark: p.autoMark, music: p.music, sound: p.sound, tutorial: p.tutorial }))}
     />

@@ -4,6 +4,7 @@ import type { Tier } from '../core/types'
 import type { Progress } from '../storage'
 import { Cat } from './Cat'
 import { Button, Dialog, formatTime, Stars } from './common'
+import { onlineText, useHome } from './Friends'
 import { PLAYER_COLORS } from './palette'
 
 type Option = 'autoMark' | 'music' | 'sound'
@@ -61,6 +62,7 @@ function Showcase() {
 
 export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onMulti, onToggle, onReset }: Props) {
   const [confirm, setConfirm] = useState(false)
+  const online = onlineText(useHome().me?.friends ?? [])
   const done = progress.completed >= total
   const next = Math.min(progress.completed + 1, total)
   const tier = [...tiers].reverse().find((t) => t.firstLevel <= next) ?? tiers[0]
@@ -116,7 +118,7 @@ export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels,
         <Button className="flex items-center justify-between gap-2" onClick={onMulti}>
           <span className="text-left leading-tight">
             Multijugador
-            <span className="block text-xs font-semibold text-white/60">En directo, con tus amigos</span>
+            <span className={`block text-xs font-semibold ${online ? 'text-[#6fe58a]' : 'text-white/60'}`}>{online ?? 'En directo, con tus amigos'}</span>
           </span>
           <span className="flex">
             <Cat className="h-8 w-8" fur={PLAYER_COLORS[1]} />
