@@ -130,7 +130,7 @@ Igual que el resto de apps del servidor: al **publicar una Release** en GitHub, 
 gh release create v1.0.0 --target main --generate-notes
 ```
 
-- Web: https://catdoku.vps1.digitalpartners.es (abierta, sin Authelia).
+- Web: https://catdoku.dp360.eu (abierta, sin Authelia). La antigua, https://catdoku.vps1.digitalpartners.es, sigue funcionando.
 - `nginx.conf`: `index.html`, `sw.js`, el manifest y `levels.json` sin caché, para que las versiones nuevas lleguen; los ficheros de `assets/` llevan hash y se cachean para siempre.
 - CI (`ci.yml`): lint, tests y build en cada push a `main`.
 
