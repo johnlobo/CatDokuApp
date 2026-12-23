@@ -38,9 +38,9 @@ describe('tablero multijugador', () => {
 
 describe('lo guardado', () => {
   it('recupera lo bueno y descarta lo que no vale', () => {
-    const good = { nick: 'Ana', options: { mode: 'conquest', n: 9, rounds: 5 }, seat: { code: 'K7PQM', token: 't', at: 1 } }
+    const good = { nick: 'Ana', options: { mode: 'conquest', n: 9, wins: 4 }, seat: { code: 'K7PQM', token: 't', at: 1 } }
     expect(parseSaved(JSON.stringify(good))).toEqual(good)
-    for (const raw of [null, '{', '5', '{"options":{"mode":"x","n":7,"rounds":1},"seat":{"code":1}}'])
-      expect(parseSaved(raw)).toEqual({ nick: '', options: { mode: 'race', n: 7, rounds: 3 }, seat: null })
+    for (const raw of [null, '{', '5', '{"options":{"mode":"x","n":7,"wins":5},"seat":{"code":1}}'])
+      expect(parseSaved(raw)).toEqual({ nick: '', options: { mode: 'race', n: 7, wins: 2 }, seat: null })
   })
 })

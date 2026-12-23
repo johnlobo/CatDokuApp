@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../core/game'
-import { CAT, X } from '../core/types'
+import { CAT, EMPTY, X } from '../core/types'
 import type React from 'react'
 import { Cat, XMark } from './Cat'
 import { inkOn, REGION_COLORS } from './palette'
@@ -19,12 +19,15 @@ interface Props {
   owners?: ReadonlyMap<number, { fur: string; rival: boolean }>
   /** Gatos que no encontró nadie, al acabar la ronda. */
   missed?: readonly number[]
+  /** Multijugador: castigo por fallar. Todo gris, salvo la casilla del fallo. */
+  locked?: boolean
   /** Tutorial: gatos que no pueden estar juntos, en rojo. */
   clash?: number[]
 }
 
 const LONG_PRESS_MS = 380
 const DOUBLE_TAP_MS = 320
+const LOCKED_COLOR = '#77747f'
 
 interface Press {
   cell: number
@@ -38,7 +41,7 @@ interface Press {
   drag: { on: boolean; visited: Set<number>; stroke: number } | null
 }
 
-export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed }: Props) {
+export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed, locked = false }: Props) {
   const { n, grid, marks } = game
   const blink = new Set(game.hint?.blink ?? [])
   const press = useRef<Press | null>(null)
@@ -162,14 +165,16 @@ export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed
       onPointerCancel={cancel}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {marks.map((mark, i) => {
+      {marks.map((real, i) => {
+        // Con el castigo no se ve nada, para que no sirva para pensar
+        const mark = !locked ? real : game.wrong === i ? X : EMPTY
         const r = Math.floor(i / n)
         const c = i % n
         const region = grid[i]
-        const color = REGION_COLORS[region % REGION_COLORS.length]
+        const color = locked ? LOCKED_COLOR : REGION_COLORS[region % REGION_COLORS.length]
         const ink = inkOn(color)
         const border = (rr: number, cc: number) =>
-          rr < 0 || rr >= n || cc < 0 || cc >= n ? 'none' : grid[rr * n + cc] !== region ? edge : inner
+          rr < 0 || rr >= n || cc < 0 || cc >= n ? 'none' : !locked && grid[rr * n + cc] !== region ? edge : inner
         const waveIndex = catOrder.indexOf(i)
         const owner = owners?.get(i)
         return (
@@ -177,7 +182,7 @@ export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed
             key={i}
             type="button"
             aria-label={`Fila ${r + 1}, columna ${c + 1}${mark === CAT ? (owner?.rival ? ', gato de un rival' : ', gato') : mark === X ? ', X' : ''}`}
-            className={`relative flex items-center justify-center p-0 outline-none ${blink.has(i) ? 'hint-blink' : ''} ${game.focus === i ? 'cell-focus' : ''} ${game.wrong === i && game.status !== 'playing' ? 'shake' : ''}`}
+            className={`relative flex items-center justify-center p-0 outline-none ${blink.has(i) ? 'hint-blink' : ''} ${game.focus === i ? 'cell-focus' : ''} ${game.wrong === i && (locked || game.status !== 'playing') ? 'shake' : ''}`}
             style={{
               background: color,
               borderTop: border(r - 1, c),
