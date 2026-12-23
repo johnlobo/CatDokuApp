@@ -8,13 +8,16 @@ import { LevelGame } from './ui/LevelGame'
 import { Levels } from './ui/Levels'
 import { Menu } from './ui/Menu'
 import { Rules } from './ui/Rules'
+import { Tutorial } from './ui/Tutorial'
 
 type Home = 'menu' | 'levels'
 type Screen =
   | { name: Home }
   | { name: 'daily' }
   | { name: 'dailyGame'; day: number }
-  | { name: 'rules' } | { name: 'game'; level: number; run: number; from: Home }
+  | { name: 'rules' }
+  | { name: 'tutorial' }
+  | { name: 'game'; level: number; run: number; from: Home }
 
 /** La hora, al día cada medio minuto y al volver a la app: a medianoche cambia el reto. */
 function useNow(): Date {
@@ -36,11 +39,11 @@ export default function App() {
   const [daily, setDaily] = useState<DailyPack | null>(null)
   const [error, setError] = useState(false)
   const [progress, setProgress] = useState<Progress>(loadProgress)
-  const [screen, setScreen] = useState<Screen>({ name: 'menu' })
+  const [screen, setScreen] = useState<Screen>(() => ({ name: progress.tutorial ? 'menu' : 'tutorial' }))
   const now = useNow()
   useAudioUnlock()
   useEffect(() => setAudioOptions(progress.music, progress.sound), [progress.music, progress.sound])
-  useMusic(screen.name !== 'game' && screen.name !== 'dailyGame')
+  useMusic(screen.name !== 'game' && screen.name !== 'dailyGame' && screen.name !== 'tutorial')
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}levels.json`)
@@ -72,7 +75,24 @@ export default function App() {
   const today = daily ? dayNumber(daily.start, now) : 0
   const play = (level: number, from: Home) => setScreen({ name: 'game', level, run: Date.now(), from })
 
-  if (screen.name === 'rules') return <Rules pack={pack} onBack={menu} />
+  const next = Math.min(progress.completed + 1, total)
+  const openDaily = () => setScreen(progress.daily.results[today] ? { name: 'daily' } : { name: 'dailyGame', day: today })
+
+  if (screen.name === 'tutorial') {
+    const leave = (go: () => void) => () => {
+      update((p) => (p.tutorial ? p : { ...p, tutorial: true }))
+      go()
+    }
+    return (
+      <Tutorial
+        playLabel={progress.resumes[next] ? `Continuar nivel ${next}` : `Jugar nivel ${next}`}
+        onPlay={leave(() => play(next, 'menu'))}
+        onDaily={daily && today >= 1 ? leave(openDaily) : undefined}
+        onExit={leave(menu)}
+      />
+    )
+  }
+  if (screen.name === 'rules') return <Rules pack={pack} onTutorial={() => setScreen({ name: 'tutorial' })} onBack={menu} />
   if (screen.name === 'dailyGame' && daily)
     return (
       <DailyGame
@@ -121,12 +141,12 @@ export default function App() {
       total={total}
       tiers={pack.tiers}
       daily={daily && today >= 1 ? { today, n: dailyLevel(daily, today).n } : null}
-      onDaily={() => setScreen(progress.daily.results[today] ? { name: 'daily' } : { name: 'dailyGame', day: today })}
-      onPlay={() => play(Math.min(progress.completed + 1, total), 'menu')}
+      onDaily={openDaily}
+      onPlay={() => play(next, 'menu')}
       onLevels={() => setScreen({ name: 'levels' })}
       onRules={() => setScreen({ name: 'rules' })}
       onToggle={(option) => update((p) => ({ ...p, [option]: !p[option] }))}
-      onReset={() => update((p) => ({ ...EMPTY_PROGRESS, autoMark: p.autoMark, music: p.music, sound: p.sound }))}
+      onReset={() => update((p) => ({ ...EMPTY_PROGRESS, autoMark: p.autoMark, music: p.music, sound: p.sound, tutorial: p.tutorial }))}
     />
   )
 }

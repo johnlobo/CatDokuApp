@@ -31,6 +31,8 @@ export interface Progress {
   autoMark: boolean
   music: boolean
   sound: boolean
+  /** Ya ha visto (o saltado) el tutorial. */
+  tutorial: boolean
   /** Partidas a medias, por nivel. */
   resumes: Record<number, Resume>
   daily: DailyProgress
@@ -43,6 +45,7 @@ export const EMPTY_PROGRESS: Progress = {
   autoMark: false,
   music: true,
   sound: true,
+  tutorial: false,
   resumes: {},
   daily: { results: {}, failed: null, resume: null },
 }
@@ -57,6 +60,10 @@ export function parseProgress(raw: string | null): Progress {
     const data = JSON.parse(raw) as Partial<Progress> & { resume?: Resume | null }
     // Hasta la v1.1 solo se guardaba una partida a medias, en `resume`
     const old = data.resume ? { [data.resume.level]: data.resume } : {}
+    const resumes = { ...old, ...record<Resume>(data.resumes) }
+    const results = record<DailyResult>(data.daily?.results)
+    // Quien ya jugaba antes de que hubiera tutorial no lo necesita
+    const played = !!data.completed || Object.keys(resumes).length > 0 || Object.keys(results).length > 0 || !!data.daily?.resume
     return {
       completed: Number.isInteger(data.completed) ? data.completed! : 0,
       best: record<number>(data.best),
@@ -64,9 +71,10 @@ export function parseProgress(raw: string | null): Progress {
       autoMark: !!data.autoMark,
       music: data.music !== false,
       sound: data.sound !== false,
-      resumes: { ...old, ...record<Resume>(data.resumes) },
+      tutorial: data.tutorial === true || played,
+      resumes,
       daily: {
-        results: record<DailyResult>(data.daily?.results),
+        results,
         failed: data.daily?.failed ?? null,
         resume: data.daily?.resume ?? null,
       },

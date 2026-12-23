@@ -20,8 +20,8 @@ describe('progreso guardado', () => {
 
   it('conserva el progreso de la v1.1, con su partida a medias', () => {
     const p = parseProgress(JSON.stringify({ completed: 22, best: { 1: 30 }, autoMark: true, resume }))
-    expect(p).toEqual({ ...EMPTY_PROGRESS, completed: 22, best: { 1: 30 }, stars: {}, autoMark: true, resumes: { 23: resume } })
-    expect(parseProgress(JSON.stringify(p))).toEqual(p)
+    expect(p).toEqual({ ...EMPTY_PROGRESS, completed: 22, best: { 1: 30 }, stars: {}, autoMark: true, tutorial: true, resumes: { 23: resume } })
+    expect(parseProgress(JSON.stringify(p))).toEqual({ ...p, tutorial: true })
   })
 
   it('terminar un nivel solo borra su partida a medias', () => {
@@ -31,7 +31,7 @@ describe('progreso guardado', () => {
 
   it('conserva el progreso de la v1.2, sin retos', () => {
     const old = { completed: 5, best: { 5: 62 }, stars: { 5: 2 }, autoMark: false, resumes: { 6: resume } }
-    expect(parseProgress(JSON.stringify(old))).toEqual({ ...EMPTY_PROGRESS, ...old })
+    expect(parseProgress(JSON.stringify(old))).toEqual({ ...EMPTY_PROGRESS, tutorial: true, ...old })
   })
 
   it('repetir un nivel guarda lo mejor de cada cosa', () => {
@@ -53,7 +53,7 @@ describe('reto diario', () => {
   it('superado a la primera conserva sus estrellas', () => {
     const p = finishDaily(saveDailyResume(EMPTY_PROGRESS, resume), 2, result)
     expect(p.daily).toEqual({ results: { 2: { time: 90, stars: 3, hints: 0, tries: 1 } }, failed: null, resume: null })
-    expect(parseProgress(JSON.stringify(p))).toEqual(p)
+    expect(parseProgress(JSON.stringify(p))).toEqual({ ...p, tutorial: true })
   })
 
   it('tras perder ese día vale una estrella; al día siguiente no se arrastra', () => {
