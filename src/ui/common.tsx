@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 export function formatTime(seconds: number): string {
   const s = Math.floor(seconds)
@@ -61,5 +61,32 @@ export function Dialog({ title, children, tone = 'yellow' }: { title: string; ch
         {children}
       </div>
     </div>
+  )
+}
+
+/** Abre el menú de compartir del móvil; donde no lo hay, copia el texto. */
+export function ShareButton({ text, name = 'Compartir' }: { text: string; name?: string }) {
+  const [label, setLabel] = useState(name)
+  const share = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ text })
+        return
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return // cerrado sin compartir
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      setLabel('¡Copiado!')
+    } catch {
+      setLabel('No se ha podido compartir')
+    }
+    window.setTimeout(() => setLabel(name), 2000)
+  }
+  return (
+    <Button variant="primary" onClick={() => void share()}>
+      {label}
+    </Button>
   )
 }

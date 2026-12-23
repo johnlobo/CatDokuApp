@@ -15,6 +15,10 @@ interface Props {
   onPaint: (cells: number[], on: boolean, stroke: number) => void
   /** Ola de gatos al ganar. */
   wave: boolean
+  /** Multijugador: el color de cada gato, y si es de un rival. */
+  owners?: ReadonlyMap<number, { fur: string; rival: boolean }>
+  /** Gatos que no encontró nadie, al acabar la ronda. */
+  missed?: readonly number[]
   /** Tutorial: gatos que no pueden estar juntos, en rojo. */
   clash?: number[]
 }
@@ -34,7 +38,7 @@ interface Press {
   drag: { on: boolean; visited: Set<number>; stroke: number } | null
 }
 
-export function Board({ game, onTap, onCat, onPaint, wave, clash }: Props) {
+export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed }: Props) {
   const { n, grid, marks } = game
   const blink = new Set(game.hint?.blink ?? [])
   const press = useRef<Press | null>(null)
@@ -167,11 +171,12 @@ export function Board({ game, onTap, onCat, onPaint, wave, clash }: Props) {
         const border = (rr: number, cc: number) =>
           rr < 0 || rr >= n || cc < 0 || cc >= n ? 'none' : grid[rr * n + cc] !== region ? edge : inner
         const waveIndex = catOrder.indexOf(i)
+        const owner = owners?.get(i)
         return (
           <button
             key={i}
             type="button"
-            aria-label={`Fila ${r + 1}, columna ${c + 1}${mark === CAT ? ', gato' : mark === X ? ', X' : ''}`}
+            aria-label={`Fila ${r + 1}, columna ${c + 1}${mark === CAT ? (owner?.rival ? ', gato de un rival' : ', gato') : mark === X ? ', X' : ''}`}
             className={`relative flex items-center justify-center p-0 outline-none ${blink.has(i) ? 'hint-blink' : ''} ${game.focus === i ? 'cell-focus' : ''} ${game.wrong === i && game.status !== 'playing' ? 'shake' : ''}`}
             style={{
               background: color,
@@ -184,13 +189,22 @@ export function Board({ game, onTap, onCat, onPaint, wave, clash }: Props) {
           >
             {mark === CAT && (
               <span
-                className={`flex h-[86%] w-[86%] items-center justify-center rounded-full shadow-sm ${clash?.includes(i) ? 'shake bg-[#ff2020] ring-2 ring-white' : 'bg-white/85'} ${popped === i ? 'cat-pop' : ''} ${wave ? 'cat-jump' : ''}`}
-                style={wave ? { animationDelay: `${waveIndex * 90}ms` } : undefined}
+                className={`flex h-[86%] w-[86%] items-center justify-center rounded-full shadow-sm ${clash?.includes(i) ? 'shake bg-[#ff2020] ring-2 ring-white' : owner?.rival ? 'bg-[#8b8798]' : 'bg-white/85'} ${popped === i ? 'cat-pop' : ''} ${wave ? 'cat-jump' : ''}`}
+                style={{
+                  animationDelay: wave ? `${waveIndex * 90}ms` : undefined,
+                  boxShadow: owner?.rival ? `0 0 0 2px ${owner.fur}` : undefined,
+                }}
               >
-                <Cat className="h-[92%] w-[92%]" closed={sleepy === i} />
+                <Cat
+                  className="h-[92%] w-[92%]"
+                  closed={sleepy === i}
+                  fur={owner?.rival ? '#c9c6d3' : owner?.fur}
+                  accent={owner?.rival ? '#8b8798' : undefined}
+                />
               </span>
             )}
-            {mark === X && <XMark color={game.wrong === i ? '#ff2020' : ink} className="h-[62%] w-[62%]" />}
+            {mark !== CAT && missed?.includes(i) && <Cat className="h-[78%] w-[78%] opacity-60" fur="#ffffff" closed />}
+            {mark === X && !missed?.includes(i) && <XMark color={game.wrong === i ? '#ff2020' : ink} className="h-[62%] w-[62%]" />}
           </button>
         )
       })}
