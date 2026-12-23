@@ -15,6 +15,8 @@ interface Props {
   onPaint: (cells: number[], on: boolean, stroke: number) => void
   /** Ola de gatos al ganar. */
   wave: boolean
+  /** Tutorial: gatos que no pueden estar juntos, en rojo. */
+  clash?: number[]
 }
 
 const LONG_PRESS_MS = 380
@@ -32,7 +34,7 @@ interface Press {
   drag: { on: boolean; visited: Set<number>; stroke: number } | null
 }
 
-export function Board({ game, onTap, onCat, onPaint, wave }: Props) {
+export function Board({ game, onTap, onCat, onPaint, wave, clash }: Props) {
   const { n, grid, marks } = game
   const blink = new Set(game.hint?.blink ?? [])
   const press = useRef<Press | null>(null)
@@ -182,7 +184,7 @@ export function Board({ game, onTap, onCat, onPaint, wave }: Props) {
           >
             {mark === CAT && (
               <span
-                className={`flex h-[86%] w-[86%] items-center justify-center rounded-full bg-white/85 shadow-sm ${popped === i ? 'cat-pop' : ''} ${wave ? 'cat-jump' : ''}`}
+                className={`flex h-[86%] w-[86%] items-center justify-center rounded-full shadow-sm ${clash?.includes(i) ? 'shake bg-[#ff2020] ring-2 ring-white' : 'bg-white/85'} ${popped === i ? 'cat-pop' : ''} ${wave ? 'cat-jump' : ''}`}
                 style={wave ? { animationDelay: `${waveIndex * 90}ms` } : undefined}
               >
                 <Cat className="h-[92%] w-[92%]" closed={sleepy === i} />

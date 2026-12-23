@@ -2,7 +2,7 @@ import type { LevelPack } from '../core/types'
 import { Cat, XMark } from './Cat'
 import { Button, formatTime, Stars } from './common'
 
-export function Rules({ pack, onBack }: { pack: LevelPack; onBack: () => void }) {
+export function Rules({ pack, onTutorial, onBack }: { pack: LevelPack; onTutorial: () => void; onBack: () => void }) {
   return (
     <div className="mx-auto flex h-full max-w-md flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
       <h1 className="mb-4 text-center text-3xl font-black text-cpc-yellow">Reglas</h1>
@@ -11,6 +11,9 @@ export function Rules({ pack, onBack }: { pack: LevelPack; onBack: () => void })
           Coloca un <b>gato</b> en cada fila, cada columna y cada región de color. Dos gatos nunca se tocan, ni siquiera en
           diagonal.
         </p>
+        <Button className="w-full" onClick={onTutorial}>
+          Ver el tutorial
+        </Button>
         <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
           <XMark color="#fff" className="h-9 w-9 shrink-0" />
           <p>

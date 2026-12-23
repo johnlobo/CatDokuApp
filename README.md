@@ -14,6 +14,10 @@ CatDoku para móvil: una web app (PWA) que se instala desde el navegador y funci
 - Cada tramo tiene un límite de tiempo, el mismo que su dificultad en el CPC: 1000, 1500, 2000, 3000 y 4000 s.
 - AUTO MARK ("Auto marcado" en el menú): al poner un gato, tacha su fila, su columna, su región y sus vecinas.
 
+## Tutorial
+
+La primera vez que se abre la app (y desde "Reglas") hay tres lecciones, una por regla: un gato por color, uno por fila y columna, y dos gatos nunca se tocan. En cada una se rompe la regla para ver qué pasa, el juego tacha lo que descarta y se pone después un gato que sí vale. No tiene reloj ni vidas y no cuenta para el progreso. El guion y el tablero están en `src/core/tutorial.ts`. A quien ya tenía progreso no le sale solo.
+
 ## Niveles
 
 Son 200, en este orden:
@@ -121,7 +125,7 @@ gh release create v1.0.0 --target main --generate-notes
 
 - `src/core/`: reglas (`game.ts`), pistas (`hint.ts`), reto diario (`daily.ts`) y tipos. Este código no depende de React.
 - `src/audio/`: la canción, los efectos y su reproducción.
-- `src/ui/`: pantallas (menú, niveles, partida, reto diario y reglas), el tablero táctil y el gato en SVG.
+- `src/ui/`: pantallas (menú, niveles, partida, reto diario, reglas y tutorial), el tablero táctil y el gato en SVG.
 - `src/storage.ts`: el progreso.
 - `generator/`: el generador, la comprobación y los casos de prueba de las pistas.
 
