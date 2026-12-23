@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Genera los tableros de las partidas multijugador (proyecto LoboPlay).
 
-COUNT tableros de cada tamaño, con el generador y las bandas de los niveles
+COUNTS[n] tableros de cada tamaño n, con el generador y las bandas de los niveles
 (gen_levels.py) y otras semillas: solución única y resoluble sin adivinar. No
 están entre los niveles ni entre los retos, para que nadie los conozca, y por
 eso el fichero va en el repo del servidor y no en public/. Cada tablero se guarda en
@@ -23,12 +23,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from check_daily import check  # noqa: E402
-from gen_daily import pack_board  # noqa: E402
+from gen_daily import pack_board, pack_regions  # noqa: E402
 from gen_levels import CACHE_DIR, generate_board  # noqa: E402
 
 OUTPUT = os.path.join(os.path.dirname(ROOT), "LoboPlay", "src", "games", "catdoku", "boards.json")
-SIZES = [6, 7, 8, 9]
-COUNT = 100
+# Tableros de cada tamaño. Los de 10 y 11 son solo para el modo cooperativo.
+COUNTS = {6: 100, 7: 100, 8: 100, 9: 100, 10: 24, 11: 24}
 SEED_BASE = 60_000_000          # lejos de las semillas de niveles y retos
 
 
@@ -38,8 +38,8 @@ def cache_path(n, index):
 
 def assemble():
     boards = []
-    for n in SIZES:
-        for i in range(COUNT):
+    for n, count in COUNTS.items():
+        for i in range(count):
             with open(cache_path(n, i)) as f:
                 boards.append(pack_board(json.load(f)))
     with open(OUTPUT, "w") as f:
@@ -53,9 +53,9 @@ def check_all():
     with open(os.path.join(ROOT, "public", "daily.json")) as f:
         known = [b[1] for b in json.load(f)["boards"]]
     with open(os.path.join(ROOT, "public", "levels.json")) as f:
-        known += ["".join(str(g) for row in lv["regions"] for g in row) for lv in json.load(f)["levels"]]
+        known += [pack_regions(lv["regions"]) for lv in json.load(f)["levels"]]
     failures = []
-    if [b[0] for b in boards] != [n for n in SIZES for _ in range(COUNT)]:
+    if [b[0] for b in boards] != [n for n, count in COUNTS.items() for _ in range(count)]:
         failures.append("faltan tableros de algún tamaño")
     if len(set(known + [b[1] for b in boards])) != len(known) + len(boards):
         failures.append("hay tableros repetidos (o que están en los niveles o los retos)")
@@ -76,7 +76,7 @@ def main():
         return check_all()
     os.makedirs(CACHE_DIR, exist_ok=True)
     jobs = [(n, i, SEED_BASE + n * 100_000 + i * 1000)
-            for n in sorted(SIZES, reverse=True) for i in range(COUNT) if not os.path.exists(cache_path(n, i))]
+            for n in sorted(COUNTS, reverse=True) for i in range(COUNTS[n]) if not os.path.exists(cache_path(n, i))]
     print(f"{len(jobs)} tableros por generar con {args.jobs} procesos", flush=True)
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
         for done, future in enumerate(as_completed([pool.submit(generate_board, j) for j in jobs]), 1):

@@ -5,6 +5,8 @@ import { CAT, EMPTY, X, type LevelPack } from '../src/core/types'
 import { parsePlayer } from '../src/net/home'
 import { parseSaved } from '../src/net/saved'
 import { onlineText } from '../src/ui/Friends'
+import { MODES, RULES } from '../src/net/catdoku'
+import { describe as modeText, withMode } from '../src/ui/modes'
 
 const pack: LevelPack = JSON.parse(readFileSync(new URL('../public/levels.json', import.meta.url), 'utf8'))
 // Como en una partida: la app no conoce la solución
@@ -42,7 +44,7 @@ describe('lo guardado', () => {
   it('recupera lo bueno y descarta lo que no vale', () => {
     const good = { nick: 'Ana', options: { mode: 'conquest', n: 9, wins: 4 }, seat: { code: 'K7PQM', token: 't', at: 1 } }
     expect(parseSaved(JSON.stringify(good))).toEqual(good)
-    for (const raw of [null, '{', '5', '{"options":{"mode":"x","n":7,"wins":5},"seat":{"code":1}}'])
+    for (const raw of [null, '{', '5', '{"options":{"mode":"coop","n":6,"wins":1}}', '{"options":{"mode":"x","n":7,"wins":5},"seat":{"code":1}}'])
       expect(parseSaved(raw)).toEqual({ nick: '', options: { mode: 'race', n: 7, wins: 2 }, seat: null })
   })
 })
@@ -60,5 +62,21 @@ describe('compañeros', () => {
     expect(onlineText([friend('Beto', 'off')])).toBeNull()
     expect(onlineText([friend('Beto', 'busy'), friend('Ana', 'off')])).toBe('Beto está en línea')
     expect(onlineText([friend('Beto', 'on'), friend('Ana', 'busy')])).toBe('2 compañeros en línea')
+  })
+})
+
+describe('modos', () => {
+  it('al cambiar de modo, el tamaño siempre vale', () => {
+    for (const mode of MODES)
+      for (const n of [6, 7, 8, 9, 10, 11]) {
+        const next = withMode({ mode: 'race', n, wins: 3 }, mode)
+        expect(RULES[mode].sizes).toContain(next.n)
+        expect(next).toMatchObject({ mode, wins: 3 })
+      }
+  })
+
+  it('solo se habla de rondas en los modos que las tienen', () => {
+    expect(modeText({ mode: 'marathon', n: 7, wins: 2 })).toBe('Maratón · 7×7 · gana quien llegue a 2 rondas')
+    expect(modeText({ mode: 'coop', n: 11, wins: 1 })).toBe('Cooperativo · 11×11')
   })
 })

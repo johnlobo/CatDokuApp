@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { sfx } from '../audio/player'
-import { SIZES } from '../net/catdoku'
+import { RULES } from '../net/catdoku'
 import { home, type HomeState } from '../net/home'
 import { LINK_LENGTH, parseCode, type FriendView } from '../net/protocol'
 import { Cat } from './Cat'
@@ -142,9 +142,9 @@ export function StatsPage() {
             </ul>
           </Section>
           {stats.best.length > 0 && (
-            <Section title="Mejor tiempo en Carrera">
+            <Section title="Mejor tiempo completando un tablero">
               <div className="grid grid-cols-4 gap-2">
-                {SIZES.map((n) => {
+                {RULES.race.sizes.map((n) => {
                   const best = stats.best.find((b) => b.size === n)
                   return <Figure key={n} name={`${n}×${n}`} value={<span className="text-xl">{best ? formatTime(best.ms / 1000) : '—'}</span>} />
                 })}
