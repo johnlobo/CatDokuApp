@@ -67,12 +67,16 @@ Partidas en directo en salas privadas, con un código o un enlace (`#sala=K7PQM`
 
 - **Carrera** (2 a 8 jugadores): cada uno en su tablero. De los rivales se ve cuántos gatos llevan, pero no dónde.
 - **Conquista** (2 a 4): un tablero para todos. El gato es de quien lo encuentra primero, y a los demás les sale en gris.
+- **Equipos** (4): conquista de dos contra dos. El equipo se elige en la sala.
+- **Cooperativo** (2 a 4): un tablero de 8×8 a 11×11 entre todos. Las X se ven en todos los móviles, y el grupo tiene 3 vidas.
+- **Maratón** (2 a 8): tableros seguidos contra el reloj, los mismos para todos. Saltarse uno cuesta 5 segundos.
+- **Eliminación** (3 a 8): en cada ronda cae el último, hasta que queda uno.
 
-Un gato equivocado deja el tablero gris y sin poder jugar 5 segundos. Gana la partida quien antes gane 1, 2, 3 o 4 rondas, en tableros de 6×6 a 9×9 que no están entre los niveles ni los retos.
+Un gato equivocado deja el tablero gris y sin poder jugar 5 segundos (en Cooperativo cuesta una vida). Menos en Cooperativo y Eliminación, gana la partida quien antes gane 1, 2, 3 o 4 rondas. Los tableros no están entre los niveles ni los retos.
 
 Al terminar una partida, el servidor guarda el resultado. En «Estadísticas y compañeros» están las cifras de cada uno, con quién ha jugado y cuánto van; quien tiene la app abierta sale en línea y se le puede invitar. La identidad es una clave al azar en `localStorage` (`catdoku.player`), que se lleva a otro móvil con un código. Todo eso va por `src/net/home.ts`; la partida, por `src/net/connection.ts`.
 
-El servidor es otro proyecto, [LoboPlay](https://github.com/johnlobo/LoboPlay), en `/partidas/catdoku` de la misma web. Es quien valida los gatos; las X no salen del móvil. `src/net/protocol.ts` y `src/net/catdoku.ts` son copias de sus ficheros `src/protocol.ts` y `src/games/catdoku/protocol.ts`: se cambian allí y se copian aquí.
+El servidor es otro proyecto, [LoboPlay](https://github.com/johnlobo/LoboPlay), en `/partidas/catdoku` de la misma web. Es quien valida los gatos; las X no salen del móvil, salvo en Cooperativo. `src/net/protocol.ts` y `src/net/catdoku.ts` son copias de sus ficheros `src/protocol.ts` y `src/games/catdoku/protocol.ts`: se cambian allí y se copian aquí.
 
 En desarrollo, `npm run dev` en los dos proyectos. Los tableros se generan con `generator/gen_multi.py`, que los escribe en `../LoboPlay`.
 

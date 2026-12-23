@@ -16,15 +16,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from check_levels import rules_ok  # noqa: E402
-from gen_daily import WEEK, WEEKS  # noqa: E402
+from gen_daily import pack_regions, WEEK, WEEKS  # noqa: E402
 from gen_levels import fits, load_generator  # noqa: E402
 
 
 def check(item):
     number, (n, regions, solution) = item
     gen = load_generator()
-    reg = [[int(g) for g in regions[r * n:(r + 1) * n]] for r in range(n)]
-    sol = [int(r) for r in solution]
+    reg = [[int(g, 36) for g in regions[r * n:(r + 1) * n]] for r in range(n)]
+    sol = [int(r, 36) for r in solution]
     cats = [(r, c) for c, r in enumerate(sol)]
     errors = []
     problem = rules_ok(dict(n=n, regions=reg, solution=cats))
@@ -52,7 +52,7 @@ def main():
         failures.append("el primer día no es lunes")
     if [b[0] for b in boards] != WEEK * WEEKS:
         failures.append("los tamaños no siguen el orden de la semana")
-    seen = [b[1] for b in boards] + ["".join(str(g) for row in lv["regions"] for g in row) for lv in levels]
+    seen = [b[1] for b in boards] + [pack_regions(lv["regions"]) for lv in levels]
     if len(set(seen)) != len(seen):
         failures.append("hay tableros repetidos")
     with ProcessPoolExecutor(max_workers=4) as pool:

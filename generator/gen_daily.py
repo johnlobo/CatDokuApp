@@ -41,11 +41,18 @@ def cache_path(n, index):
     return os.path.join(CACHE_DIR, f"daily-n{n:02d}-{index:03d}.json")
 
 
+# En 11×11 las regiones y las filas llegan a 10, que se escribe "a"
+DIGITS = "0123456789a"
+
+
+def pack_regions(regions):
+    return "".join(DIGITS[g] for row in regions for g in row)
+
+
 def pack_board(board):
     n = board["n"]
     rows = {c: r for r, c in board["solucion"]}
-    return [n, "".join(str(g) for row in board["regiones"] for g in row),
-            "".join(str(rows[c]) for c in range(n))]
+    return [n, pack_regions(board["regiones"]), "".join(DIGITS[rows[c]] for c in range(n))]
 
 
 def assemble():

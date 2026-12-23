@@ -1,5 +1,5 @@
 /** Lo que se recuerda del multijugador: apodo, últimos ajustes y la partida abierta. */
-import { MODES, SIZES, WINS, type Options } from './catdoku'
+import { MODES, RULES, WINS, type Options } from './catdoku'
 import type { Seat } from './connection'
 
 const KEY = 'catdoku.multi'
@@ -18,7 +18,7 @@ export function parseSaved(raw: string | null): Saved {
   try {
     const data = JSON.parse(raw ?? 'null') as Partial<Saved> | null
     const o = data?.options
-    const valid = !!o && MODES.includes(o.mode) && SIZES.some((n) => n === o.n) && WINS.some((w) => w === o.wins)
+    const valid = !!o && MODES.includes(o.mode) && RULES[o.mode].sizes.includes(o.n) && WINS.some((w) => w === o.wins)
     return {
       nick: typeof data?.nick === 'string' ? data.nick : '',
       options: valid ? o : FRESH.options,

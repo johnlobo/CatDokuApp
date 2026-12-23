@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useMusic } from '../audio/player'
-import { MAX_PLAYERS, MODES, SIZES, WINS, type Options, type Wrong } from '../net/catdoku'
+import { LIVES, MODES, RULES, WINS, type Options, type Wrong } from '../net/catdoku'
 import { Connection, type Problem, type Snapshot } from '../net/connection'
-import { cleanNick, CODE_LENGTH, MIN_PLAYERS, NICK_MAX, parseCode, type FriendView, type PlayerView } from '../net/protocol'
+import { cleanNick, CODE_LENGTH, NICK_MAX, parseCode, type FriendView, type PlayerView } from '../net/protocol'
 import { home, serverUrl } from '../net/home'
 import { loadSaved, openSeat, save } from '../net/saved'
 import { Cat } from './Cat'
 import { Button, ShareButton } from './common'
 import { Friend, StatsPage, useHome } from './Friends'
-import { describe, MODE_TEXT } from './modes'
+import { describe, MODE_TEXT, playersText, TEAMS, withMode } from './modes'
 import { MultiGame, Offline } from './MultiGame'
 import { PLAYER_COLORS } from './palette'
 
@@ -271,37 +271,39 @@ function Choice({ on, disabled, onClick, children }: { on: boolean; disabled?: b
 function OptionsForm({ options, players, onChange }: { options: Options; players: number; onChange: (options: Options) => void }) {
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2">
-        {MODES.map((mode) => (
-          <Choice key={mode} on={options.mode === mode} disabled={players > MAX_PLAYERS[mode]} onClick={() => onChange({ ...options, mode })}>
-            <span className="flex items-baseline justify-between px-1.5">
-              {MODE_TEXT[mode].name}
-              <span className="text-xs font-semibold text-white/60">hasta {MAX_PLAYERS[mode]}</span>
-            </span>
-            <span className="mt-0.5 block px-1.5 text-left text-sm font-medium leading-snug text-white/75">{MODE_TEXT[mode].text}</span>
-          </Choice>
-        ))}
+      <div>
+        <div className="grid grid-cols-2 gap-2">
+          {MODES.map((mode) => (
+            <Choice key={mode} on={options.mode === mode} disabled={players > RULES[mode].max} onClick={() => onChange(withMode(options, mode))}>
+              <span className="block leading-tight">{MODE_TEXT[mode].name}</span>
+              <span className="text-xs font-semibold text-white/60">{playersText(mode)} jugadores</span>
+            </Choice>
+          ))}
+        </div>
+        <p className="mt-2 min-h-[2.6em] px-1 text-center text-sm leading-snug text-white/75">{MODE_TEXT[options.mode].text}</p>
       </div>
       <div>
         <div className="mb-1.5 text-sm font-bold text-white/70">Tablero</div>
         <div className="flex gap-2">
-          {SIZES.map((n) => (
+          {RULES[options.mode].sizes.map((n) => (
             <Choice key={n} on={options.n === n} onClick={() => onChange({ ...options, n })}>
               {n}×{n}
             </Choice>
           ))}
         </div>
       </div>
-      <div>
-        <div className="mb-1.5 text-sm font-bold text-white/70">Rondas que hay que ganar</div>
-        <div className="flex gap-2">
-          {WINS.map((wins) => (
-            <Choice key={wins} on={options.wins === wins} onClick={() => onChange({ ...options, wins })}>
-              {wins}
-            </Choice>
-          ))}
+      {RULES[options.mode].rounds && (
+        <div>
+          <div className="mb-1.5 text-sm font-bold text-white/70">Rondas que hay que ganar</div>
+          <div className="flex gap-2">
+            {WINS.map((wins) => (
+              <Choice key={wins} on={options.wins === wins} onClick={() => onChange({ ...options, wins })}>
+                {wins}
+              </Choice>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }
@@ -313,7 +315,11 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
   const room = state.room!
   const mine = room.host === state.you
   const host = room.players.find((p) => p.id === room.host)
-  const ready = room.players.filter((p) => p.online).length >= MIN_PLAYERS
+  const { ready } = room
+  const { mode } = room.options
+  const here = room.players.filter((p) => p.online).length
+  const missing = RULES[mode].min - here
+  const waiting = missing > 1 ? `Faltan ${missing} jugadores` : missing === 1 ? 'Falta un jugador' : 'Tenéis que ser dos contra dos'
   const link = `${location.origin}${location.pathname}#sala=${room.code}`
   const online = state.status === 'online'
   const callable = (me?.friends ?? []).filter((f) => f.state === 'on' && !room.players.some((p) => p.pid === f.pid))
@@ -338,7 +344,7 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
         <>
           {mine ? (
             <Button variant="primary" disabled={!ready || !online} onClick={() => connection.send({ t: 'start' })}>
-              {ready ? 'Empezar' : 'Esperando jugadores…'}
+              {ready ? 'Empezar' : waiting}
             </Button>
           ) : (
             <p className="py-2 text-center font-semibold text-white/70">Esperando a que {host?.nick ?? 'alguien'} empiece…</p>
@@ -363,6 +369,7 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
             <Cat className="h-10 w-10" fur={PLAYER_COLORS[p.color]} closed={!p.online} />
             <span className="min-w-0 flex-1 truncate text-lg font-bold">{p.nick}</span>
             <span className="text-sm text-white/60">{label(p, state.you, room.host)}</span>
+            {p.team !== null && <TeamTag team={p.team} onChange={p.id === state.you && online ? () => connection.send({ t: 'team' }) : undefined} />}
           </li>
         ))}
       </ul>
@@ -400,10 +407,28 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
         </div>
       )}
       <p className="text-center text-sm leading-relaxed text-white/60">
-        Un gato por fila, columna y color, y sin tocarse. Un toque pone una X; dos toques, un gato. Si fallas, el tablero se
-        queda gris y no puedes jugar en 5 segundos.
+        Un gato por fila, columna y color, y sin tocarse. Un toque pone una X; dos toques, un gato.{' '}
+        {mode === 'coop'
+          ? `Al grupo se le perdonan ${LIVES} fallos: con uno más, se pierde.`
+          : 'Si fallas, el tablero se queda gris y no puedes jugar en 5 segundos.'}
       </p>
     </Page>
+  )
+}
+
+function TeamTag({ team, onChange }: { team: number; onChange?: () => void }) {
+  const { name, color } = TEAMS[team]
+  const style = { color, boxShadow: `inset 0 0 0 2px ${color}` }
+  if (!onChange)
+    return (
+      <span className="w-20 rounded-xl py-1.5 text-center text-sm font-bold opacity-70" style={style}>
+        {name}
+      </span>
+    )
+  return (
+    <button type="button" aria-label={`Equipo ${name}. Cambiar`} onClick={onChange} className="w-20 rounded-xl py-1.5 text-sm font-bold" style={style}>
+      {name} ⇄
+    </button>
   )
 }
 

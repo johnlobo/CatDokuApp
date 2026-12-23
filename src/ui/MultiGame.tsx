@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { sfx } from '../audio/player'
 import { canUndo, newGame, receiveCats, rejectCat, setX, toggleX, undo, type GameState } from '../core/game'
 import { CAT, X, type Mark } from '../core/types'
-import type { MatchView, Wrong } from '../net/catdoku'
+import { LIVES, MAX_X, type MatchView, type Wrong } from '../net/catdoku'
 import type { Connection, Room, Snapshot } from '../net/connection'
 import type { PlayerView } from '../net/protocol'
 import { Board } from './Board'
 import { Cat } from './Cat'
 import { Button, Dialog, formatTime } from './common'
 import { useHome, Versus } from './Friends'
+import { MODE_TEXT, TEAMS } from './modes'
 import { PLAYER_COLORS } from './palette'
 
 /** Milisegundos que faltan para `deadline` (performance.now()); se vuelve a pintar cada décima. */
@@ -43,6 +44,16 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
   const left = useLeft(room.left === null ? null : state.at + room.left)
   const seconds = Math.ceil(left / 1000)
   const online = state.status === 'online'
+  const rounds = options.wins > 1 || options.mode === 'knockout'
+  const lives = room.match?.lives ?? null
+
+  // Maratón: un tablero más
+  const mine = room.players.find((p) => p.id === state.you)?.score ?? 0
+  const boards = useRef(mine)
+  useEffect(() => {
+    if (options.mode === 'marathon' && phase === 'playing' && mine > boards.current) sfx('win', 3)
+    boards.current = mine
+  }, [mine, options.mode, phase])
 
   useEffect(() => {
     const last = phase === 'countdown' ? 3 : phase === 'playing' ? 10 : 0
@@ -61,12 +72,24 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
           ‹
         </button>
         <div className="min-w-0 flex-1">
-          <div className="whitespace-nowrap text-lg font-extrabold leading-tight">{options.mode === 'race' ? 'Carrera' : 'Conquista'}</div>
+          <div className="whitespace-nowrap text-lg font-extrabold leading-tight">{MODE_TEXT[options.mode].name}</div>
           <div className="truncate text-sm text-white/60">
             {options.n}×{options.n}
-            {options.wins > 1 ? ` · Ronda ${room.round}` : ''}
+            {rounds ? ` · Ronda ${room.round}` : ''}
           </div>
         </div>
+        {lives !== null && (
+          <div className="rounded-xl bg-panel px-2.5 py-1.5 text-center" aria-label={`${Math.max(0, lives)} vidas`}>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Vidas</div>
+            <div className="text-lg leading-tight">
+              {Array.from({ length: LIVES }, (_, k) => (
+                <span key={k} className={k < lives ? 'text-[#ff5a5f]' : 'text-white/20'}>
+                  ♥
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
         {phase === 'playing' && (
           <div className="min-w-[78px] rounded-xl bg-panel px-2.5 py-1.5 text-center">
             <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Quedan</div>
@@ -81,7 +104,7 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
 
       {room.match ? (
         <Round
-          key={room.match.regions}
+          key={`${room.match.board}:${room.match.regions}`}
           room={room}
           match={room.match}
           you={state.you}
@@ -94,7 +117,7 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
         />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-4" role="timer">
-          <div className="text-xl font-bold text-white/70">{options.wins > 1 ? `Ronda ${room.round}` : 'Preparados'}</div>
+          <div className="text-xl font-bold text-white/70">{rounds ? `Ronda ${room.round}` : 'Preparados'}</div>
           <div key={seconds} className="cat-pop text-9xl font-black tabular-nums text-cpc-yellow drop-shadow-[0_5px_0_#800000]">
             {Math.min(3, Math.max(1, seconds))}
           </div>
@@ -128,28 +151,63 @@ export function Offline() {
 
 function Players({ room, you }: { room: Room; you: number }) {
   const { players, options } = room
+  if (options.mode === 'teams')
+    return (
+      <div className="mb-2 grid grid-cols-2 gap-2">
+        {TEAMS.map(({ name, color }, team) => {
+          const members = players.filter((p) => p.team === team)
+          const cats = members.reduce((sum, p) => sum + p.score, 0)
+          return (
+            <section key={name} aria-label={`Equipo ${name}: ${cats} gatos`} className="rounded-xl p-1" style={{ boxShadow: `inset 0 0 0 2px ${color}` }}>
+              <div className="flex items-baseline justify-between px-1.5 pb-0.5 text-sm font-extrabold" style={{ color }}>
+                {name}
+                <span className="tabular-nums">
+                  {cats}
+                  {options.wins > 1 && ` · ${Math.max(0, ...members.map((p) => p.points))}/${options.wins}★`}
+                </span>
+              </div>
+              <PlayerList players={members} room={room} you={you} />
+            </section>
+          )
+        })}
+      </div>
+    )
   return (
-    <ul className="mb-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(4, players.length)}, minmax(0, 1fr))` }}>
+    <div className="mb-2">
+      <PlayerList players={players} room={room} you={you} />
+    </div>
+  )
+}
+
+function PlayerList({ players, room, you }: { players: PlayerView[]; room: Room; you: number }) {
+  const { options } = room
+  const marathon = options.mode === 'marathon'
+  const rounds = options.wins > 1 && options.mode !== 'teams'
+  // En maratón no hay un total: la barra compara con quien va primero
+  const full = marathon ? Math.max(1, ...room.players.map((p) => p.score)) : options.n
+  if (!players.length) return null
+  return (
+    <ul className=" grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(4, players.length)}, minmax(0, 1fr))` }}>
       {players.map((p) => (
         <li
           key={p.id}
-          aria-label={`${p.nick}: ${p.score} gatos${options.wins > 1 ? `, ${p.points} de ${options.wins} rondas` : ''}${p.online ? '' : ', sin conexión'}`}
-          className={`relative overflow-hidden rounded-xl bg-panel px-1.5 py-1 ${p.id === you ? 'ring-2 ring-white/70' : ''} ${p.online ? '' : 'opacity-45'}`}
+          aria-label={`${p.nick}: ${p.score} ${marathon ? 'tableros' : 'gatos'}${rounds ? `, ${p.points} de ${options.wins} rondas` : ''}${p.online ? '' : ', sin conexión'}`}
+          className={`relative overflow-hidden rounded-xl bg-panel px-1.5 py-1 ${p.id === you ? 'ring-2 ring-white/70' : ''} ${p.online && !p.out ? '' : 'opacity-45'}`}
         >
           <div className="flex items-center gap-1">
-            <Cat className="h-7 w-7 shrink-0" fur={PLAYER_COLORS[p.color]} closed={!p.online} />
+            <Cat className="h-7 w-7 shrink-0" fur={PLAYER_COLORS[p.color]} closed={!p.online || p.out > 0} />
             <div className="min-w-0 flex-1 leading-tight">
               <div className="truncate text-xs font-bold text-white/80">{p.nick}</div>
               <div className="flex items-baseline justify-between text-sm font-extrabold tabular-nums">
-                {p.playing ? p.score : <span className="text-xs font-semibold text-white/50">espera</span>}
-                {options.wins > 1 && <span className="text-xs text-cpc-yellow">{p.points}/{options.wins}★</span>}
+                {p.playing || p.out === room.round ? p.score : <span className="text-xs font-semibold text-white/50">{p.out ? 'fuera' : 'espera'}</span>}
+                {rounds && <span className="text-xs text-cpc-yellow">{p.points}/{options.wins}★</span>}
               </div>
             </div>
           </div>
           <div className="mt-1 h-1 overflow-hidden rounded-full bg-ink">
             <div
               className="h-full rounded-full transition-[width] duration-300"
-              style={{ width: `${(p.score / options.n) * 100}%`, background: PLAYER_COLORS[p.color] }}
+              style={{ width: `${(p.score / full) * 100}%`, background: PLAYER_COLORS[p.color] }}
             />
           </div>
         </li>
@@ -160,17 +218,68 @@ function Players({ room, you }: { room: Room; you: number }) {
 
 function board(match: MatchView, autoMark: boolean): GameState {
   const { n, regions } = match
-  const rows = Array.from({ length: n }, (_, r) => Array.from(regions.slice(r * n, (r + 1) * n), Number))
+  const rows = Array.from({ length: n }, (_, r) => Array.from(regions.slice(r * n, (r + 1) * n), (d) => parseInt(d, 36)))
   const game = newGame({ level: 0, n, regions: rows, solution: [] }, Infinity, { lives: 0, hintCostSeconds: 0 })
-  const failed = match.wrong.reduce(rejectCat, game)
+  const failed = setX(match.wrong.reduce(rejectCat, game), match.xs ?? [], true)
+  // En cooperativo se queda en rojo el último fallo, sea de quien sea
   return receiveCats(
-    { ...failed, wrong: null },
+    { ...failed, wrong: null, history: [] },
     match.cats.map(([i]) => i),
     autoMark,
   )
 }
 
 const count = (marks: readonly Mark[], mark: Mark) => marks.filter((m) => m === mark).length
+
+const DRAFT_MS = 2500
+
+/**
+ * Las X de cooperativo: se ven al tocar, sin esperar al servidor, y se mandan
+ * juntas unas cuantas veces por segundo. Si no llega la respuesta, se quitan.
+ */
+function useDraft(xs: number[] | null, send: (cells: number[], on: boolean) => void) {
+  const [cells, setCells] = useState<ReadonlyMap<number, boolean>>(() => new Map())
+  const queue = useRef(new Map<number, boolean>())
+  const timer = useRef(0)
+  const expiry = useRef(0)
+  const latest = useRef(send)
+  latest.current = send
+
+  // Lo que el servidor ya tiene deja de ser un borrador
+  useEffect(() => {
+    if (!xs) return
+    const known = new Set(xs)
+    setCells((old) => (old.size ? new Map([...old].filter(([i, on]) => known.has(i) !== on)) : old))
+  }, [xs])
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current)
+      window.clearTimeout(expiry.current)
+    },
+    [],
+  )
+
+  const flush = () => {
+    timer.current = 0
+    for (const on of [true, false]) {
+      const list = [...queue.current].flatMap(([i, value]) => (value === on ? [i] : []))
+      for (let k = 0; k < list.length; k += MAX_X) latest.current(list.slice(k, k + MAX_X), on)
+    }
+    queue.current.clear()
+  }
+
+  const put = (list: number[], on: boolean) => {
+    if (!list.length) return
+    for (const i of list) queue.current.set(i, on)
+    setCells((old) => new Map([...old, ...list.map((i): [number, boolean] => [i, on])]))
+    if (!timer.current) timer.current = window.setTimeout(flush, 250)
+    window.clearTimeout(expiry.current)
+    expiry.current = window.setTimeout(() => setCells(new Map()), DRAFT_MS)
+  }
+
+  return { cells, put }
+}
 
 interface RoundProps {
   room: Room
@@ -186,7 +295,9 @@ interface RoundProps {
 
 function Round({ room, match, you, at, online, connection, onWrong, autoMark, onLeave }: RoundProps) {
   // Las X son solo de este móvil; los gatos los pone el servidor
-  const [game, setGame] = useState(() => board(match, autoMark))
+  const [own, setGame] = useState(() => board(match, autoMark))
+  const { mode } = room.options
+  const coop = mode === 'coop'
   const [wrong, setWrong] = useState(() => new Set(match.wrong))
   const [until, setUntil] = useState(() => at + match.blocked)
   const blocked = useLeft(until)
@@ -194,9 +305,18 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
   const me = room.players.find((p) => p.id === you)
   const locked = playing && blocked > 0
   const canPlay = playing && !!me?.playing && !locked
+  const draft = useDraft(match.xs, (cells, on) => connection.send({ t: 'move', round: room.round, move: { x: cells, on } }))
+  // En cooperativo, y para quien solo mira, el tablero es el que manda el servidor
+  const live = coop || !me?.playing
+  const game = useMemo(() => {
+    if (!live) return own
+    const state = [...draft.cells].reduce((g, [i, on]) => setX(g, [i], on), board(match, autoMark && coop))
+    return { ...state, history: [], wrong: coop ? (match.wrong.at(-1) ?? null) : null }
+  }, [live, own, match, draft.cells, autoMark, coop])
 
   useEffect(() => {
     onWrong.current = (event) => {
+      if (coop) return // lo oyen todos, por las vidas
       sfx('wrong')
       navigator.vibrate?.([40, 40, 40])
       setGame((g) => rejectCat(g, event.wrong))
@@ -206,7 +326,17 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
     return () => {
       onWrong.current = () => {}
     }
-  }, [onWrong])
+  }, [onWrong, coop])
+
+  const { lives } = match
+  const before = useRef(lives)
+  useEffect(() => {
+    if (lives !== null && before.current !== null && lives < before.current) {
+      sfx('wrong')
+      navigator.vibrate?.([40, 40, 40])
+    }
+    before.current = lives
+  }, [lives])
 
   const { cats } = match
   const known = useRef(cats)
@@ -226,16 +356,26 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
     else sfx('hint')
   }, [cats, you, autoMark])
 
-  const won = room.roundWinner === you
+  const won = room.roundWinners.includes(you)
   useEffect(() => {
     if (!playing) sfx(won ? 'win' : 'lost', match.n)
   }, [playing, won, match.n])
 
   const { players } = room
+  const team = me?.team ?? null
   const owners = useMemo(() => {
-    const color = new Map(players.map((p) => [p.id, PLAYER_COLORS[p.color]]))
-    return new Map(cats.map(([i, owner]) => [i, { fur: color.get(owner) ?? '#8b8798', rival: owner !== you }]))
-  }, [cats, players, you])
+    const owner = new Map(players.map((p) => [p.id, p]))
+    const against = mode === 'conquest' || mode === 'teams'
+    return new Map(
+      cats.map(([i, id]) => {
+        const p = owner.get(id)
+        const friend = id === you || (team !== null && p?.team === team)
+        return [i, { fur: p ? PLAYER_COLORS[p.color] : '#8b8798', rival: against && !friend }]
+      }),
+    )
+  }, [cats, players, you, team, mode])
+
+  const paint = (cells: number[], on: boolean) => draft.put(cells.filter((i) => game.marks[i] !== CAT && !wrong.has(i) && !match.wrong.includes(i)), on)
 
   const change = (next: GameState) => {
     if (next === game) return
@@ -244,24 +384,32 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
   }
 
   const placeCat = (cell: number) => {
-    if (!canPlay || !online || performance.now() < until || game.marks[cell] === CAT || wrong.has(cell)) return
-    connection.send({ t: 'move', round: room.round, move: { cell } })
+    if (!canPlay || !online || performance.now() < until || game.marks[cell] === CAT || wrong.has(cell) || match.wrong.includes(cell)) return
+    connection.send({ t: 'move', round: room.round, move: mode === 'marathon' ? { cell, board: match.board } : { cell } })
   }
 
   return (
     <>
       <div className="flex flex-1 items-center justify-center">
-        <div className="w-full max-w-[min(100%,calc(100dvh-310px))]">
+        <div className="w-full max-w-[min(100%,calc(100dvh-var(--around)))]" style={{ '--around': mode === 'teams' ? '345px' : '310px' } as CSSProperties}>
           <Board
             locked={locked}
             game={canPlay || locked ? game : { ...game, status: 'won' }}
             wave={!playing && won}
             owners={owners}
             missed={match.solution?.filter((i) => !owners.has(i))}
-            onTap={(i) => canPlay && change(toggleX(game, i))}
+            onTap={(i) => {
+              if (!canPlay) return
+              if (!coop) return change(toggleX(game, i))
+              const on = game.marks[i] !== X
+              sfx(on ? 'mark' : 'erase')
+              paint([i], on)
+            }}
             onCat={placeCat}
             onPaint={(cells, on, stroke) => {
-              if (canPlay) setGame((g) => setX(g, cells, on, stroke))
+              if (!canPlay) return
+              if (coop) paint(cells, on)
+              else setGame((g) => setX(g, cells, on, stroke))
             }}
           />
         </div>
@@ -271,19 +419,40 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
           <Result room={room} you={you} at={at} online={online} connection={connection} onLeave={onLeave} />
         ) : !me?.playing ? (
           <p className="rounded-2xl bg-panel p-4 text-center font-semibold text-white/80">
-            Has llegado con la ronda empezada: juegas en la siguiente.
+            {me?.out
+              ? `Has caído en la ronda ${me.out}. Estás viendo a quien va primero.`
+              : mode === 'coop' || mode === 'knockout'
+                ? 'Has llegado con la partida empezada: juegas en la siguiente.'
+                : 'Has llegado con la ronda empezada: juegas en la siguiente.'}
           </p>
+        ) : mode === 'knockout' && me.score === match.n ? (
+          <p className="rounded-2xl bg-panel p-4 text-center font-bold text-cpc-yellow">¡Completado! Te has salvado. Faltan los demás…</p>
         ) : (
           <div className="flex flex-col gap-2">
             {locked ? (
               <div role="status" className="relative overflow-hidden rounded-2xl bg-[#6e0d12] px-5 py-3.5 text-center text-lg font-bold">
                 <div className="absolute inset-y-0 left-0 bg-[#c0262d]" style={{ width: `${Math.min(100, blocked / 50)}%` }} />
-                <span className="relative">Ahí no hay gato. Espera {Math.ceil(blocked / 1000)} s</span>
+                <span className="relative">{wrong.size ? 'Ahí no hay gato. Espera' : 'Tablero nuevo en'} {Math.ceil(blocked / 1000)} s</span>
               </div>
+            ) : coop ? (
+              <p className="rounded-2xl bg-panel px-4 py-3.5 text-center font-bold text-white/85">
+                {cats.length} de {match.n} gatos entre todos
+              </p>
             ) : (
-              <Button disabled={!canUndo(game)} onClick={() => setGame((g) => undo(g))}>
-                Deshacer
-              </Button>
+              <div className="flex gap-2">
+                <Button className="flex-1 !px-2" disabled={!canUndo(game)} onClick={() => setGame((g) => undo(g))}>
+                  Deshacer
+                </Button>
+                {mode === 'marathon' && (
+                  <Button
+                    className="flex-1 !px-2"
+                    disabled={!online}
+                    onClick={() => connection.send({ t: 'move', round: room.round, move: { skip: match.board } })}
+                  >
+                    Saltar <span className="text-sm text-cpc-yellow">5 s</span>
+                  </Button>
+                )}
+              </div>
             )}
             <p className="text-center text-xs text-white/60">Toca o desliza: X · Toca dos veces o mantén pulsado: gato</p>
           </div>
@@ -298,33 +467,68 @@ function names(players: PlayerView[]): string {
   return list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} y ${list.at(-1)}`
 }
 
+/** Cooperativo no lo gana nadie: sale o no sale. */
+function coopTitle({ options, champions, match }: Room): string | null {
+  if (options.mode !== 'coop') return null
+  if (champions.length) return '¡Lo habéis conseguido!'
+  return (match?.lives ?? 0) < 0 ? 'Os habéis quedado sin vidas' : 'Se acabó el tiempo'
+}
+
 type ResultProps = Pick<RoundProps, 'room' | 'you' | 'at' | 'online' | 'connection' | 'onLeave'>
 
 function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
   const left = useLeft(room.left === null ? null : at + room.left)
   const { me } = useHome()
-  const winner = room.players.find((p) => p.id === room.roundWinner)
-  if (room.phase === 'roundEnd')
+  const { mode } = room.options
+  const teamName = (id: number) => `el equipo ${TEAMS[room.players.find((p) => p.id === id)?.team ?? 0].name}`
+  if (room.phase === 'roundEnd') {
+    const [first] = room.roundWinners
+    const winner = room.players.find((p) => p.id === first)
+    const fallen = room.players.find((p) => p.out === room.round)
+    const text =
+      mode === 'knockout'
+        ? !fallen
+          ? 'Ronda terminada'
+          : fallen.id === you
+            ? 'Has caído'
+            : `Cae ${fallen.nick}`
+        : room.roundWinners.includes(you)
+          ? mode === 'teams'
+            ? '¡Ganáis la ronda!'
+            : '¡Ganas la ronda!'
+          : mode === 'teams' && first !== undefined
+            ? `La ronda es para ${teamName(first)}`
+            : winner
+              ? `La ronda es para ${winner.nick}`
+              : 'Nadie gana la ronda'
     return (
       <div className="fade-up rounded-2xl bg-panel p-4 text-center ring-1 ring-cpc-yellow/40">
         <p className="text-xl font-extrabold text-cpc-yellow">
-          {!winner ? 'Nadie gana la ronda' : winner.id === you ? '¡Ganas la ronda!' : `La ronda es para ${winner.nick}`}
+          {text}
         </p>
         <p className="mt-1 text-white/70">Siguiente ronda en {Math.ceil(left / 1000)}…</p>
       </div>
     )
+  }
 
   const champions = room.players.filter((p) => room.champions.includes(p.id))
-  const title = !champions.length
+  const won = room.champions.includes(you)
+  const sides = new Set(champions.map((p) => p.team))
+  const title = coopTitle(room) ?? (!champions.length
     ? 'No ha ganado nadie'
-    : champions.length > 1
+    : mode === 'teams' && sides.size === 1
+      ? won
+        ? '¡Habéis ganado la partida!'
+        : `Gana ${teamName(champions[0].id)}`
+      : champions.length > 1
       ? `Empate: ${names(champions)}`
       : champions[0].id === you
         ? '¡Has ganado la partida!'
-        : `Gana ${champions[0].nick}`
-  const others = room.players.filter((p) => p.online).length > 1
+        : `Gana ${champions[0].nick}`)
   const host = room.players.find((p) => p.id === room.host)
-  const rivals = (me?.friends ?? []).filter((f) => room.players.some((p) => p.pid === f.pid))
+  const team = room.players.find((p) => p.id === you)?.team ?? null
+  const against = mode === 'coop' ? [] : room.players.filter((p) => team === null || p.team !== team)
+  const rivals = (me?.friends ?? []).filter((f) => against.some((p) => p.pid === f.pid)).slice(0, 4)
   const small = '!px-2 !py-2.5 !text-base'
   return (
     <div className="fade-up rounded-2xl bg-panel p-3 text-center ring-1 ring-cpc-yellow/40">
@@ -340,7 +544,7 @@ function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
       )}
       {room.host === you ? (
         <div className="flex gap-2">
-          <Button className={`flex-1 ${small}`} variant="primary" disabled={!others || !online} onClick={() => connection.send({ t: 'start' })}>
+          <Button className={`flex-1 ${small}`} variant="primary" disabled={!room.ready || !online} onClick={() => connection.send({ t: 'start' })}>
             Revancha
           </Button>
           <Button className={`flex-1 ${small}`} disabled={!online} onClick={() => connection.send({ t: 'lobby' })}>
