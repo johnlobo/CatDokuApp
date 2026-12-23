@@ -61,6 +61,19 @@ python3 generator/check_daily.py   # comprueba todos los retos
 
 No cambies las semillas, la fecha de inicio ni el orden de los retos publicados: cambiaría el de cada día. Para añadir semanas, sube `WEEKS` en `gen_daily.py`.
 
+## Multijugador
+
+Partidas en directo en salas privadas, con un código o un enlace (`#sala=K7PQM`) y sin cuentas:
+
+- **Carrera** (2 a 8 jugadores): cada uno en su tablero. De los rivales se ve cuántos gatos llevan, pero no dónde.
+- **Conquista** (2 a 4): un tablero para todos. El gato es de quien lo encuentra primero, y a los demás les sale en gris.
+
+Un gato equivocado deja 5 segundos sin poder poner otro. Se juega a 1, 3 o 5 rondas en tableros de 6×6 a 9×9 que no están entre los niveles ni los retos.
+
+El servidor es otro proyecto, [LoboPlay](https://github.com/johnlobo/LoboPlay), en `/partidas/catdoku` de la misma web. Es quien valida los gatos; las X no salen del móvil. `src/net/protocol.ts` y `src/net/catdoku.ts` son copias de sus ficheros `src/protocol.ts` y `src/games/catdoku/protocol.ts`: se cambian allí y se copian aquí.
+
+En desarrollo, `npm run dev` en los dos proyectos. Los tableros se generan con `generator/gen_multi.py`, que los escribe en `../LoboPlay`.
+
 ## Música y efectos
 
 Todo se sintetiza en el navegador con Web Audio, con ondas de pulso y ruido como las del chip AY del CPC: no hay ficheros de audio.

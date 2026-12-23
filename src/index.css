@@ -29,6 +29,11 @@ body {
   -webkit-touch-callout: none;
 }
 
+input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 /* Parpadeo de las casillas de una pista */
 @keyframes hint-blink {
   0%, 100% { opacity: 0; }

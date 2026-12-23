@@ -1,0 +1,344 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useMusic } from '../audio/player'
+import { MAX_PLAYERS, MODES, ROUNDS, SIZES, type Mode, type Options, type Wrong } from '../net/catdoku'
+import { Connection, type Problem, type Snapshot } from '../net/connection'
+import { cleanNick, CODE_LENGTH, MIN_PLAYERS, NICK_MAX, parseCode, type PlayerView } from '../net/protocol'
+import { loadSaved, openSeat, save } from '../net/saved'
+import { Cat } from './Cat'
+import { Button, ShareButton } from './common'
+import { MultiGame, Offline } from './MultiGame'
+import { PLAYER_COLORS } from './palette'
+
+const MODE_TEXT: Record<Mode, { name: string; text: string }> = {
+  race: { name: 'Carrera', text: 'Cada uno en su tablero. Gana quien antes lo complete.' },
+  conquest: { name: 'Conquista', text: 'Un tablero para todos. Cada gato es de quien lo encuentra primero.' },
+}
+
+const PROBLEMS: Record<Problem, string> = {
+  offline: 'No se puede conectar con el servidor de partidas. Comprueba tu conexión.',
+  gone: 'Esa sala no existe o ya se ha cerrado.',
+  full: 'La sala está llena.',
+  busy: 'Ahora mismo no se puede entrar. Espera un minuto y prueba otra vez.',
+  version: 'Hay una versión nueva de CatDoku. Cierra la app y vuelve a abrirla.',
+  replaced: 'Esta partida se ha abierto en otra pestaña.',
+  restart: 'El servidor se ha reiniciado y la partida se ha perdido.',
+}
+
+const describe = (o: Options) =>
+  `${MODE_TEXT[o.mode].name} · ${o.n}×${o.n} · ${o.rounds === 1 ? '1 ronda' : `${o.rounds} rondas`}`
+
+function serverUrl(): string {
+  const url = new URL('partidas/catdoku', location.origin + location.pathname)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  return url.href
+}
+
+interface Props {
+  /** Código de la sala del enlace con el que se ha abierto la app. */
+  invite: string | null
+  autoMark: boolean
+  onBack: () => void
+}
+
+export function Multi({ invite, autoMark, onBack }: Props) {
+  const onWrong = useRef<(event: Wrong) => void>(() => {})
+  const [connection] = useState(
+    () =>
+      new Connection(
+        serverUrl(),
+        (seat) => save({ seat: seat && { ...seat, at: Date.now() } }),
+        (event) => onWrong.current(event),
+      ),
+  )
+  const state = useSyncExternalStore(connection.subscribe, connection.get)
+  const { room } = state
+
+  useEffect(() => {
+    const seat = openSeat()
+    if (seat && (!invite || invite === seat.code)) connection.resume(seat)
+    const visible = () => {
+      if (document.visibilityState === 'visible') connection.wake()
+    }
+    const online = () => connection.wake()
+    document.addEventListener('visibilitychange', visible)
+    window.addEventListener('online', online)
+    return () => {
+      document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener('online', online)
+      connection.dispose()
+    }
+  }, [connection, invite])
+
+  // Mientras se está en la sala, el sitio guardado sigue siendo reciente
+  const seated = room !== null
+  useEffect(() => {
+    if (!seated) return
+    const id = window.setInterval(() => {
+      const { seat } = loadSaved()
+      if (seat) save({ seat: { ...seat, at: Date.now() } })
+    }, 30_000)
+    return () => window.clearInterval(id)
+  }, [seated])
+
+  useMusic(!room || room.phase === 'lobby' || room.phase === 'finished')
+
+  const leave = () => {
+    connection.leave()
+    onBack()
+  }
+
+  if (room && room.phase !== 'lobby')
+    return <MultiGame state={state} connection={connection} onWrong={onWrong} autoMark={autoMark} onLeave={leave} />
+  if (room) return <Lobby state={state} connection={connection} onLeave={leave} />
+  return <Entrance state={state} connection={connection} invite={invite} onBack={onBack} />
+}
+
+function Page({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+  return (
+    <div className="mx-auto flex h-full max-w-md flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
+      <h1 className="mb-4 text-center text-3xl font-black text-cpc-yellow">{title}</h1>
+      <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4 pt-1">{children}</div>
+      <div className="flex flex-col gap-2">{footer}</div>
+    </div>
+  )
+}
+
+const FIELD =
+  'w-full rounded-xl bg-ink px-4 py-3 text-lg font-bold text-white outline-none ring-1 ring-white/20 placeholder:font-semibold placeholder:text-white/35 focus:ring-2 focus:ring-cpc-yellow'
+
+interface EntranceProps {
+  state: Snapshot
+  connection: Connection
+  invite: string | null
+  onBack: () => void
+}
+
+function Entrance({ state, connection, invite, onBack }: EntranceProps) {
+  const [saved] = useState(loadSaved)
+  const [nick, setNick] = useState(saved.nick)
+  const [options, setOptions] = useState(saved.options)
+  const [code, setCode] = useState(invite ?? '')
+  const [creating, setCreating] = useState(false)
+  const busy = state.status !== 'idle'
+  const name = cleanNick(nick)
+  const wanted = parseCode(code)
+
+  const enter = (go: () => void) => {
+    save({ nick: name, options })
+    go()
+  }
+
+  return (
+    <Page
+      title="Multijugador"
+      footer={
+        <Button variant="ghost" onClick={creating ? () => setCreating(false) : onBack}>
+          {creating ? 'Atrás' : 'Menú'}
+        </Button>
+      }
+    >
+      {state.problem && (
+        <p role="alert" className="rounded-2xl bg-[#c0262d]/25 p-3 text-center text-sm font-semibold ring-1 ring-[#ff5a5f]/60">
+          {PROBLEMS[state.problem]}
+        </p>
+      )}
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-bold text-white/70">Tu apodo</span>
+        <input
+          className={FIELD}
+          value={nick}
+          maxLength={NICK_MAX}
+          placeholder="Michi"
+          autoComplete="off"
+          enterKeyHint="done"
+          onChange={(e) => setNick(e.target.value)}
+        />
+      </label>
+
+      {creating ? (
+        <>
+          <OptionsForm options={options} players={1} onChange={setOptions} />
+          <Button
+            className="w-full"
+            variant="primary"
+            disabled={!name || busy}
+            onClick={() => enter(() => connection.create(name, options))}
+          >
+            {busy ? 'Conectando…' : 'Crear sala'}
+          </Button>
+        </>
+      ) : (
+        <>
+          <form
+            className="rounded-2xl bg-panel p-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (wanted && name && !busy) enter(() => connection.join(wanted, name))
+            }}
+          >
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-bold text-white/70">
+                {invite ? 'Te han invitado a la sala' : '¿Te han pasado un código?'}
+              </span>
+              <input
+                className={`${FIELD} text-center !text-2xl uppercase tracking-[0.3em]`}
+                value={code}
+                maxLength={CODE_LENGTH + 2}
+                placeholder="·····"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </label>
+            <Button
+              className="mt-3 w-full"
+              variant={wanted ? 'primary' : 'secondary'}
+              disabled={!wanted || !name || busy}
+              onClick={() => wanted && enter(() => connection.join(wanted, name))}
+            >
+              {busy ? 'Conectando…' : 'Entrar en la sala'}
+            </Button>
+          </form>
+          <Button className="w-full" variant={wanted ? 'secondary' : 'primary'} disabled={!name || busy} onClick={() => setCreating(true)}>
+            Crear una sala
+          </Button>
+          {!name && <p className="text-center text-sm text-white/60">Escribe un apodo para empezar.</p>}
+        </>
+      )}
+    </Page>
+  )
+}
+
+function Choice({ on, disabled, onClick, children }: { on: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex-1 rounded-xl px-2 py-2.5 font-bold disabled:opacity-40 ${on ? 'bg-cpc-yellow/15 text-cpc-yellow ring-2 ring-cpc-yellow' : 'bg-panel text-white/80 ring-1 ring-white/10'}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function OptionsForm({ options, players, onChange }: { options: Options; players: number; onChange: (options: Options) => void }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col gap-2">
+        {MODES.map((mode) => (
+          <Choice key={mode} on={options.mode === mode} disabled={players > MAX_PLAYERS[mode]} onClick={() => onChange({ ...options, mode })}>
+            <span className="flex items-baseline justify-between px-1.5">
+              {MODE_TEXT[mode].name}
+              <span className="text-xs font-semibold text-white/60">hasta {MAX_PLAYERS[mode]}</span>
+            </span>
+            <span className="mt-0.5 block px-1.5 text-left text-sm font-medium leading-snug text-white/75">{MODE_TEXT[mode].text}</span>
+          </Choice>
+        ))}
+      </div>
+      <div>
+        <div className="mb-1.5 text-sm font-bold text-white/70">Tablero</div>
+        <div className="flex gap-2">
+          {SIZES.map((n) => (
+            <Choice key={n} on={options.n === n} onClick={() => onChange({ ...options, n })}>
+              {n}×{n}
+            </Choice>
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1.5 text-sm font-bold text-white/70">Rondas</div>
+        <div className="flex gap-2">
+          {ROUNDS.map((rounds) => (
+            <Choice key={rounds} on={options.rounds === rounds} onClick={() => onChange({ ...options, rounds })}>
+              {rounds}
+            </Choice>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Lobby({ state, connection, onLeave }: { state: Snapshot; connection: Connection; onLeave: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const room = state.room!
+  const mine = room.host === state.you
+  const host = room.players.find((p) => p.id === room.host)
+  const ready = room.players.filter((p) => p.online).length >= MIN_PLAYERS
+  const link = `${location.origin}${location.pathname}#sala=${room.code}`
+  const online = state.status === 'online'
+
+  return (
+    <Page
+      title="Sala de espera"
+      footer={
+        <>
+          {mine ? (
+            <Button variant="primary" disabled={!ready || !online} onClick={() => connection.send({ t: 'start' })}>
+              {ready ? 'Empezar' : 'Esperando jugadores…'}
+            </Button>
+          ) : (
+            <p className="py-2 text-center font-semibold text-white/70">Esperando a que {host?.nick ?? 'alguien'} empiece…</p>
+          )}
+          <Button variant="ghost" onClick={onLeave}>
+            Salir
+          </Button>
+        </>
+      }
+    >
+      {!online && <Offline />}
+      <div className="rounded-2xl bg-panel p-4 text-center">
+        <div className="text-sm font-bold text-white/60">Código de la sala</div>
+        <div className="mb-3 select-text pl-[0.2em] text-5xl font-black tracking-[0.2em] text-cpc-yellow">{room.code}</div>
+        <div className="flex flex-col">
+          <ShareButton name="Invitar" text={`🐱 ¿Echamos un CatDoku? Entra en mi sala (${room.code}):\n${link}`} />
+        </div>
+      </div>
+      <ul className="space-y-2">
+        {room.players.map((p) => (
+          <li key={p.id} className={`flex items-center gap-3 rounded-2xl bg-panel px-3 py-2 ${p.online ? '' : 'opacity-50'}`}>
+            <Cat className="h-10 w-10" fur={PLAYER_COLORS[p.color]} closed={!p.online} />
+            <span className="min-w-0 flex-1 truncate text-lg font-bold">{p.nick}</span>
+            <span className="text-sm text-white/60">{label(p, state.you, room.host)}</span>
+          </li>
+        ))}
+      </ul>
+      {mine && editing ? (
+        <OptionsForm
+          options={room.options}
+          players={room.players.length}
+          onChange={(options) => {
+            save({ options })
+            connection.send({ t: 'options', options })
+          }}
+        />
+      ) : (
+        <div className="flex items-center gap-3 rounded-2xl bg-panel p-4">
+          <div className="min-w-0 flex-1">
+            <div className="font-bold">{describe(room.options)}</div>
+            <p className="text-sm leading-snug text-white/70">{MODE_TEXT[room.options.mode].text}</p>
+          </div>
+          {mine && (
+            <Button className="!px-3 !py-2 !text-base" onClick={() => setEditing(true)}>
+              Cambiar
+            </Button>
+          )}
+        </div>
+      )}
+      <p className="text-center text-sm leading-relaxed text-white/60">
+        Un gato por fila, columna y color, y sin tocarse. Un toque pone una X; dos toques, un gato. Si fallas, estás 5 segundos sin
+        poder poner más.
+      </p>
+    </Page>
+  )
+}
+
+function label(p: PlayerView, you: number, host: number): string {
+  if (!p.online) return 'sin conexión'
+  return [p.id === you && 'tú', p.id === host && 'anfitrión'].filter(Boolean).join(' · ')
+}

@@ -124,6 +124,25 @@ export function placeCat(s: GameState, i: number, autoMark: boolean): GameState 
   return { ...quiet(s), marks, history: forget(s.history, [i, ...auto]), status: won ? 'won' : 'playing', wrong: null }
 }
 
+/** Multijugador: gatos que confirma el servidor, propios o de un rival. */
+export function receiveCats(s: GameState, cells: readonly number[], autoMark: boolean): GameState {
+  const fresh = cells.filter((i) => s.marks[i] !== CAT)
+  if (!fresh.length) return s
+  const marks = s.marks.slice()
+  for (const i of fresh) marks[i] = CAT
+  const auto = autoMark ? fresh.flatMap((i) => autoMarkCells(s.n, s.grid, i)).filter((j) => marks[j] === EMPTY) : []
+  for (const j of auto) marks[j] = X
+  return { ...s, marks, history: forget(s.history, [...fresh, ...auto]), wrong: null }
+}
+
+/** Multijugador: el servidor dice que ahí no hay gato. */
+export function rejectCat(s: GameState, i: number): GameState {
+  if (s.marks[i] === CAT) return s
+  const marks = s.marks.slice()
+  marks[i] = X
+  return { ...s, marks, history: forget(s.history, [i]), wrong: i }
+}
+
 export function toggleX(s: GameState, i: number): GameState {
   if (s.status !== 'playing' || s.marks[i] === CAT) return s
   const marks = s.marks.slice()

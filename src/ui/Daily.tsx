@@ -4,35 +4,8 @@ import type { Rules } from '../core/game'
 import type { Tier } from '../core/types'
 import { failDaily, finishDaily, saveDailyResume, type Progress } from '../storage'
 import { Cat } from './Cat'
-import { Button, Dialog, formatTime, Stars } from './common'
+import { Button, Dialog, formatTime, ShareButton, Stars } from './common'
 import { Game } from './Game'
-
-/** Abre el menú de compartir del móvil; donde no lo hay, copia el texto. */
-function ShareButton({ text }: { text: string }) {
-  const [label, setLabel] = useState('Compartir')
-  const share = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ text })
-        return
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') return // cerrado sin compartir
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text)
-      setLabel('¡Copiado!')
-    } catch {
-      setLabel('No se ha podido compartir')
-    }
-    window.setTimeout(() => setLabel('Compartir'), 2000)
-  }
-  return (
-    <Button variant="primary" onClick={() => void share()}>
-      {label}
-    </Button>
-  )
-}
 
 function textFor(pack: DailyPack, progress: Progress, day: number): string {
   const { results } = progress.daily

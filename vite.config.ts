@@ -6,6 +6,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   // rutas relativas: la app funciona en cualquier carpeta del servidor
   base: './',
+  // El servidor de partidas: `npm run dev` en ../LoboPlay
+  server: { proxy: { '/partidas': { target: 'ws://localhost:8787', ws: true } } },
   plugins: [
     react(),
     tailwindcss(),

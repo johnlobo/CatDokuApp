@@ -4,6 +4,7 @@ import type { Tier } from '../core/types'
 import type { Progress } from '../storage'
 import { Cat } from './Cat'
 import { Button, Dialog, formatTime, Stars } from './common'
+import { PLAYER_COLORS } from './palette'
 
 type Option = 'autoMark' | 'music' | 'sound'
 const OPTIONS: [Option, string][] = [
@@ -22,6 +23,7 @@ interface Props {
   onPlay: () => void
   onLevels: () => void
   onRules: () => void
+  onMulti: () => void
   onToggle: (option: Option) => void
   onReset: () => void
 }
@@ -57,7 +59,7 @@ function Showcase() {
   )
 }
 
-export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onToggle, onReset }: Props) {
+export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onMulti, onToggle, onReset }: Props) {
   const [confirm, setConfirm] = useState(false)
   const done = progress.completed >= total
   const next = Math.min(progress.completed + 1, total)
@@ -111,6 +113,16 @@ export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels,
             {result ? <Stars count={result.stars} /> : run > 0 && <span className="text-sm text-cpc-yellow">Racha: {run}</span>}
           </Button>
         )}
+        <Button className="flex items-center justify-between gap-2" onClick={onMulti}>
+          <span className="text-left leading-tight">
+            Multijugador
+            <span className="block text-xs font-semibold text-white/60">En directo, con tus amigos</span>
+          </span>
+          <span className="flex">
+            <Cat className="h-8 w-8" fur={PLAYER_COLORS[1]} />
+            <Cat className="-ml-2 h-8 w-8" fur={PLAYER_COLORS[0]} />
+          </span>
+        </Button>
         <div className="flex gap-3">
           <Button className="flex-1 !px-2" onClick={onLevels}>
             Niveles

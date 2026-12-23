@@ -16,6 +16,9 @@ export const REGION_COLORS = [
   '#8080ff', // azul pastel
 ]
 
+/** El gato de cada jugador. Sin grises: en conquista son los gatos de los rivales. */
+export const PLAYER_COLORS = ['#ff8000', '#3da5ff', '#ff6fc0', '#3ecf5e', '#ffd60a', '#b57bff', '#ff4b4b', '#2bd9d9']
+
 function luminance(hex: string): number {
   const v = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255)
   const [r, g, b] = v.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
