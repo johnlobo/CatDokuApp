@@ -1,5 +1,5 @@
 /** Lo que se recuerda del multijugador: apodo, últimos ajustes y la partida abierta. */
-import { MODES, RULES, WINS, type Options } from './catdoku'
+import { BOT_LEVELS, MODES, RULES, WINS, type Options } from './catdoku'
 import type { Seat } from './connection'
 
 const KEY = 'catdoku.multi'
@@ -9,19 +9,24 @@ const SEAT_MS = 5 * 60_000
 interface Saved {
   nick: string
   options: Options
+  /** Contra bots: cuántos y de qué nivel. */
+  bots: { count: number; level: number }
   seat: (Seat & { at: number }) | null
 }
 
-const FRESH: Saved = { nick: '', options: { mode: 'race', n: 7, wins: 2 }, seat: null }
+const FRESH: Saved = { nick: '', options: { mode: 'race', n: 7, wins: 2 }, bots: { count: 1, level: 1 }, seat: null }
 
 export function parseSaved(raw: string | null): Saved {
   try {
     const data = JSON.parse(raw ?? 'null') as Partial<Saved> | null
     const o = data?.options
     const valid = !!o && MODES.includes(o.mode) && RULES[o.mode].sizes.includes(o.n) && WINS.some((w) => w === o.wins)
+    const b = data?.bots
+    const whole = (v: unknown, min: number, max: number) => Number.isInteger(v) && Number(v) >= min && Number(v) <= max
     return {
       nick: typeof data?.nick === 'string' ? data.nick : '',
       options: valid ? o : FRESH.options,
+      bots: b && whole(b.count, 1, 7) && whole(b.level, 0, BOT_LEVELS - 1) ? { count: b.count, level: b.level } : FRESH.bots,
       seat: typeof data?.seat?.token === 'string' && typeof data.seat.code === 'string' ? data.seat : null,
     }
   } catch {

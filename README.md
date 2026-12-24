@@ -74,9 +74,11 @@ Partidas en directo en salas privadas, con un código o un enlace (`#sala=K7PQM`
 
 Un gato equivocado deja el tablero gris y sin poder jugar 5 segundos (en Cooperativo cuesta una vida). Menos en Cooperativo y Eliminación, gana la partida quien antes gane 1, 2, 3 o 4 rondas. Los tableros no están entre los niveles ni los retos.
 
+En Carrera, Conquista, Maratón y Eliminación pueden jugar **bots** de cuatro niveles (Gatito, Casero, Callejero y Montés): en solitario, con «Jugar contra bots», o añadidos en la sala de espera. Esas partidas no cuentan para las estadísticas.
+
 Al terminar una partida, el servidor guarda el resultado. En «Estadísticas y compañeros» están las cifras de cada uno, con quién ha jugado y cuánto van; quien tiene la app abierta sale en línea y se le puede invitar. La identidad es una clave al azar en `localStorage` (`catdoku.player`), que se lleva a otro móvil con un código. Todo eso va por `src/net/home.ts`; la partida, por `src/net/connection.ts`.
 
-El servidor es otro proyecto, [LoboPlay](https://github.com/johnlobo/LoboPlay), en `/partidas/catdoku` de la misma web. Es quien valida los gatos; las X no salen del móvil, salvo en Cooperativo. `src/net/protocol.ts` y `src/net/catdoku.ts` son copias de sus ficheros `src/protocol.ts` y `src/games/catdoku/protocol.ts`: se cambian allí y se copian aquí.
+El servidor es otro proyecto, [LoboPlay](https://github.com/johnlobo/LoboPlay), en `/partidas/catdoku` de la misma web. Es quien valida los gatos; las X no salen del móvil, salvo en Cooperativo. `src/net/protocol.ts` y `src/net/catdoku.ts` son copias de sus ficheros `src/protocol.ts` y `src/games/catdoku/protocol.ts`: se cambian allí y se copian aquí. Al revés, `src/core/hint.ts` es de aquí, y LoboPlay lleva una copia para sus bots.
 
 En desarrollo, `npm run dev` en los dos proyectos. Los tableros se generan con `generator/gen_multi.py`, que los escribe en `../LoboPlay`.
 

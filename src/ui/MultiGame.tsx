@@ -191,11 +191,18 @@ function PlayerList({ players, room, you }: { players: PlayerView[]; room: Room;
       {players.map((p) => (
         <li
           key={p.id}
-          aria-label={`${p.nick}: ${p.score} ${marathon ? 'tableros' : 'gatos'}${rounds ? `, ${p.points} de ${options.wins} rondas` : ''}${p.online ? '' : ', sin conexión'}`}
+          aria-label={`${p.nick}${p.bot === null ? '' : ' (bot)'}: ${p.score} ${marathon ? 'tableros' : 'gatos'}${rounds ? `, ${p.points} de ${options.wins} rondas` : ''}${p.online ? '' : ', sin conexión'}`}
           className={`relative overflow-hidden rounded-xl bg-panel px-1.5 py-1 ${p.id === you ? 'ring-2 ring-white/70' : ''} ${p.online && !p.out ? '' : 'opacity-45'}`}
         >
           <div className="flex items-center gap-1">
-            <Cat className="h-7 w-7 shrink-0" fur={PLAYER_COLORS[p.color]} closed={!p.online || p.out > 0} />
+            <div className="relative shrink-0">
+              <Cat className="h-7 w-7" fur={PLAYER_COLORS[p.color]} closed={!p.online || p.out > 0} />
+              {p.bot !== null && (
+                <span aria-hidden="true" className="absolute -bottom-1 -right-1 text-[11px] leading-none">
+                  🤖
+                </span>
+              )}
+            </div>
             <div className="min-w-0 flex-1 leading-tight">
               <div className="truncate text-xs font-bold text-white/80">{p.nick}</div>
               <div className="flex items-baseline justify-between text-sm font-extrabold tabular-nums">
@@ -529,11 +536,13 @@ function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
   const team = room.players.find((p) => p.id === you)?.team ?? null
   const against = mode === 'coop' ? [] : room.players.filter((p) => team === null || p.team !== team)
   const rivals = (me?.friends ?? []).filter((f) => against.some((p) => p.pid === f.pid)).slice(0, 4)
+  const bots = room.players.some((p) => p.bot !== null)
   const small = '!px-2 !py-2.5 !text-base'
   return (
     <div className="fade-up rounded-2xl bg-panel p-3 text-center ring-1 ring-cpc-yellow/40">
       <p className="mb-2 text-xl font-extrabold text-cpc-yellow">{title}</p>
-      {rivals.length > 0 && (
+      {bots && <p className="-mt-1 mb-2 text-sm text-white/60">Con bots no cuenta para las estadísticas.</p>}
+      {!bots && rivals.length > 0 && (
         <p className="-mt-1 mb-2 flex flex-wrap justify-center gap-x-4 text-sm text-white/70">
           {rivals.map((f) => (
             <span key={f.pid}>

@@ -9,6 +9,14 @@ export const MODE_TEXT: Record<Mode, { name: string; text: string }> = {
   knockout: { name: 'Eliminación', text: 'En cada ronda cae el último en completar su tablero, hasta que queda uno.' },
 }
 
+/** Los bots, por su nivel. */
+export const BOTS = [
+  { name: 'Gatito', text: 'Va despacio y se equivoca a menudo.' },
+  { name: 'Casero', text: 'Juega con calma y falla de vez en cuando.' },
+  { name: 'Callejero', text: 'Rápido, y casi nunca falla.' },
+  { name: 'Montés', text: 'Muy rápido. Hay que correr para ganarle.' },
+]
+
 /** Los equipos, por su número. */
 export const TEAMS = [
   { name: 'Sol', color: '#ffb000' },

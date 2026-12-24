@@ -61,8 +61,9 @@ export class Connection {
 
   get = () => this.snapshot
 
-  create(nick: string, options: Options, key: string): void {
-    this.enter({ t: 'create', v: PROTOCOL, nick, options, key })
+  /** Con `bots`, los niveles de los rivales: se empieza sin sala de espera. */
+  create(nick: string, options: Options, key: string, bots?: number[]): void {
+    this.enter({ t: 'create', v: PROTOCOL, nick, options, key, bots })
   }
 
   join(code: string, nick: string, key: string): void {
