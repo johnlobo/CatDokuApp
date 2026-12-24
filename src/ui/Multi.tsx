@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import grupo from '../assets/grupo.webp'
 import { useMusic } from '../audio/player'
 import { BOT_LEVELS, LIVES, MODES, RULES, WINS, type Options, type Wrong } from '../net/catdoku'
 import { Connection, type Problem, type Snapshot } from '../net/connection'
@@ -6,11 +7,13 @@ import { cleanNick, CODE_LENGTH, NICK_MAX, parseCode, type FriendView, type Play
 import { home, serverUrl } from '../net/home'
 import { loadSaved, openSeat, save } from '../net/saved'
 import { Cat } from './Cat'
-import { Button, ShareButton } from './common'
+import { Art, Button, ShareButton } from './common'
 import { Friend, StatsPage, useHome } from './Friends'
+import { Icon, Rays } from './Icon'
 import { BOTS, describe, MODE_TEXT, playersText, TEAMS, withMode } from './modes'
 import { MultiGame, Offline } from './MultiGame'
 import { PLAYER_COLORS } from './palette'
+import { Shell } from './Shell'
 
 const PROBLEMS: Record<Problem, string> = {
   offline: 'No se puede conectar con el servidor de partidas. Comprueba tu conexión.',
@@ -89,18 +92,21 @@ export function Multi({ invite, autoMark, onBack }: Props) {
   return <Entrance guest={guest} onGuest={setGuest} state={state} connection={connection} invite={invite} onBack={onBack} />
 }
 
-function Page({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+function Page({ title, art, children, footer }: { title: string; art?: string; children: ReactNode; footer: ReactNode }) {
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
-      <h1 className="mb-4 text-center text-3xl font-black text-cpc-yellow">{title}</h1>
-      <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4 pt-1">{children}</div>
-      <div className="flex flex-col gap-2">{footer}</div>
-    </div>
+    <Shell>
+      <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-4 pt-4">
+        <h1 className="text-center text-3xl font-extrabold">{title}</h1>
+        {art && <Art src={art} className="max-h-[24dvh]" />}
+        {children}
+      </div>
+      <div className="flex flex-col gap-3 pt-1">{footer}</div>
+    </Shell>
   )
 }
 
 const FIELD =
-  'w-full rounded-xl bg-ink px-4 py-3 text-lg font-bold text-white outline-none ring-1 ring-white/20 placeholder:font-semibold placeholder:text-white/35 focus:ring-2 focus:ring-cpc-yellow'
+  'w-full rounded-xl bg-[#2a0527] px-4 py-3 text-lg font-bold text-cream outline-none ring-1 ring-line/50 placeholder:font-medium placeholder:text-cream/45 focus:ring-2 focus:ring-sun'
 
 interface EntranceProps {
   guest: FriendView | null
@@ -117,6 +123,8 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
   const [options, setOptions] = useState(saved.options)
   const [code, setCode] = useState(invite ?? '')
   const [creating, setCreating] = useState<'room' | 'bots' | null>(null)
+  /** Con el sitio para el código a la vista. */
+  const [joining, setJoining] = useState(invite !== null)
   const [bots, setBots] = useState(saved.bots)
   const [stats, setStats] = useState(false)
   const { me } = useHome()
@@ -139,6 +147,46 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
     setCreating(kind)
   }
 
+  const join = joining ? (
+    <form
+      className="rounded-2xl bg-panel p-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (wanted && name && !busy) enter(() => connection.join(wanted, name, home.key()))
+      }}
+    >
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-bold text-cream/70">
+          {invite ? 'Te han invitado a la sala' : '¿Te han pasado un código?'}
+        </span>
+        <input
+          className={`${FIELD} text-center !text-2xl uppercase tracking-[0.3em]`}
+          value={code}
+          maxLength={CODE_LENGTH + 2}
+          placeholder="·····"
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          onChange={(e) => setCode(e.target.value)}
+        />
+      </label>
+      <Button
+        className="mt-3 w-full"
+        variant={wanted ? 'primary' : 'secondary'}
+        disabled={!wanted || !name || busy}
+        onClick={() => wanted && enter(() => connection.join(wanted, name, home.key()))}
+      >
+        {busy ? 'Conectando…' : 'Entrar en la sala'}
+      </Button>
+    </form>
+  ) : (
+    <Button className="w-full" variant="ghost" onClick={() => setJoining(true)}>
+      Unirse a una sala
+    </Button>
+  )
+
   if (stats)
     return (
       <Page
@@ -155,7 +203,8 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
 
   return (
     <Page
-      title={creating === 'bots' ? 'Contra bots' : 'Multijugador'}
+      title={creating === 'bots' ? 'Contra bots' : creating ? 'Crear sala' : 'Multijugador'}
+      art={creating ? undefined : grupo}
       footer={
         <>
           {creating === 'bots' && (
@@ -168,18 +217,18 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
             </Button>
           )}
           <Button variant="ghost" onClick={creating ? () => (setCreating(null), onGuest(null)) : onBack}>
-            {creating ? 'Atrás' : 'Menú'}
+            {creating ? 'Atrás' : 'Volver al inicio'}
           </Button>
         </>
       }
     >
       {state.problem && (
-        <p role="alert" className="rounded-2xl bg-[#c0262d]/25 p-3 text-center text-sm font-semibold ring-1 ring-[#ff5a5f]/60">
+        <p role="alert" className="rounded-2xl bg-danger/50 p-3 text-center text-sm font-medium ring-1 ring-alert/60">
           {PROBLEMS[state.problem]}
         </p>
       )}
       <label className="block">
-        <span className="mb-1.5 block text-sm font-bold text-white/70">Tu apodo</span>
+        <span className="mb-1.5 block text-sm font-bold text-cream/70">Tu apodo</span>
         <input
           className={FIELD}
           value={nick}
@@ -195,7 +244,7 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
         <>
           <OptionsForm options={options} players={1} bots onChange={setOptions} />
           <div>
-            <div className="mb-1.5 text-sm font-bold text-white/70">Nivel de los bots</div>
+            <div className="mb-1.5 text-sm font-bold text-cream/70">Nivel de los bots</div>
             <div className="grid grid-cols-2 gap-2">
               {BOTS.map(({ name }, level) => (
                 <Choice key={name} on={bots.level === level} onClick={() => setBots({ ...bots, level })}>
@@ -203,10 +252,10 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
                 </Choice>
               ))}
             </div>
-            <p className="mt-2 px-1 text-center text-sm leading-snug text-white/75">{BOTS[bots.level].text}</p>
+            <p className="mt-2 px-1 text-center text-sm leading-snug text-cream/75">{BOTS[bots.level].text}</p>
           </div>
           <div>
-            <div className="mb-1.5 text-sm font-bold text-white/70">Cuántos bots</div>
+            <div className="mb-1.5 text-sm font-bold text-cream/70">Cuántos bots</div>
             <div className="flex gap-1.5">
               {Array.from({ length: max - min + 1 }, (_, k) => min - 1 + k).map((count) => (
                 <Choice key={count} on={rivals === count} onClick={() => setBots({ ...bots, count })}>
@@ -230,48 +279,17 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
         </>
       ) : (
         <>
-          <form
-            className="rounded-2xl bg-panel p-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (wanted && name && !busy) enter(() => connection.join(wanted, name, home.key()))
-            }}
-          >
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-white/70">
-                {invite ? 'Te han invitado a la sala' : '¿Te han pasado un código?'}
-              </span>
-              <input
-                className={`${FIELD} text-center !text-2xl uppercase tracking-[0.3em]`}
-                value={code}
-                maxLength={CODE_LENGTH + 2}
-                placeholder="·····"
-                autoCapitalize="characters"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="go"
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-            <Button
-              className="mt-3 w-full"
-              variant={wanted ? 'primary' : 'secondary'}
-              disabled={!wanted || !name || busy}
-              onClick={() => wanted && enter(() => connection.join(wanted, name, home.key()))}
-            >
-              {busy ? 'Conectando…' : 'Entrar en la sala'}
-            </Button>
-          </form>
-          <Button className="w-full" variant={wanted ? 'secondary' : 'primary'} disabled={!name || busy} onClick={() => create('room')}>
+          {invite && join}
+          <Button className="w-full" variant={joining ? 'secondary' : 'primary'} disabled={!name || busy} onClick={() => create('room')}>
             Crear una sala
           </Button>
+          {!invite && join}
           <Button className="w-full" disabled={!name || busy} onClick={() => create('bots')}>
             Jugar contra bots
           </Button>
           {here.length > 0 && (
             <section>
-              <h2 className="mb-1.5 text-sm font-bold text-white/70">Compañeros en línea</h2>
+              <h2 className="mb-1.5 text-sm font-bold text-cream/70">Compañeros en línea</h2>
               <ul className="space-y-2">
                 {here.map((f) => (
                   <Friend key={f.pid} friend={f}>
@@ -295,7 +313,7 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
           <Button className="w-full" onClick={() => setStats(true)}>
             Estadísticas y compañeros
           </Button>
-          {!name && <p className="text-center text-sm text-white/60">Escribe un apodo para empezar.</p>}
+          {!name && <p className="text-center text-sm text-cream/75">Escribe un apodo para empezar.</p>}
         </>
       )}
     </Page>
@@ -309,7 +327,7 @@ function Choice({ on, disabled, onClick, children }: { on: boolean; disabled?: b
       aria-pressed={on}
       disabled={disabled}
       onClick={onClick}
-      className={`flex-1 rounded-xl px-2 py-2.5 font-bold disabled:opacity-40 ${on ? 'bg-cpc-yellow/15 text-cpc-yellow ring-2 ring-cpc-yellow' : 'bg-panel text-white/80 ring-1 ring-white/10'}`}
+      className={`flex-1 rounded-xl px-2 py-2.5 font-bold disabled:opacity-40 ${on ? 'bg-sun text-ink' : 'bg-panel text-cream/90'}`}
     >
       {children}
     </button>
@@ -332,14 +350,14 @@ function OptionsForm({ options, players, bots = false, onChange }: OptionsFormPr
           {MODES.filter((mode) => !bots || RULES[mode].bots).map((mode) => (
             <Choice key={mode} on={options.mode === mode} disabled={players > RULES[mode].max} onClick={() => onChange(withMode(options, mode))}>
               <span className="block leading-tight">{MODE_TEXT[mode].name}</span>
-              <span className="text-xs font-semibold text-white/60">{playersText(mode)} jugadores</span>
+              <span className="text-xs font-medium opacity-75">{playersText(mode)} jugadores</span>
             </Choice>
           ))}
         </div>
-        <p className="mt-2 min-h-[2.6em] px-1 text-center text-sm leading-snug text-white/75">{MODE_TEXT[options.mode].text}</p>
+        <p className="mt-2 min-h-[2.6em] px-1 text-center text-sm leading-snug text-cream/75">{MODE_TEXT[options.mode].text}</p>
       </div>
       <div>
-        <div className="mb-1.5 text-sm font-bold text-white/70">Tablero</div>
+        <div className="mb-1.5 text-sm font-bold text-cream/70">Tablero</div>
         <div className="flex gap-2">
           {RULES[options.mode].sizes.map((n) => (
             <Choice key={n} on={options.n === n} onClick={() => onChange({ ...options, n })}>
@@ -350,7 +368,7 @@ function OptionsForm({ options, players, bots = false, onChange }: OptionsFormPr
       </div>
       {RULES[options.mode].rounds && (
         <div>
-          <div className="mb-1.5 text-sm font-bold text-white/70">Rondas que hay que ganar</div>
+          <div className="mb-1.5 text-sm font-bold text-cream/70">Rondas que hay que ganar</div>
           <div className="flex gap-2">
             {WINS.map((wins) => (
               <Choice key={wins} on={options.wins === wins} onClick={() => onChange({ ...options, wins })}>
@@ -398,7 +416,7 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
 
   return (
     <Page
-      title="Sala de espera"
+      title="Sala de juego"
       footer={
         <>
           {mine ? (
@@ -406,7 +424,7 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
               {ready ? 'Empezar' : waiting}
             </Button>
           ) : (
-            <p className="py-2 text-center font-semibold text-white/70">Esperando a que {host?.nick ?? 'alguien'} empiece…</p>
+            <p className="py-2 text-center font-medium text-cream/70">Esperando a que {host?.nick ?? 'alguien'} empiece…</p>
           )}
           <Button variant="ghost" onClick={onLeave}>
             Salir
@@ -415,9 +433,13 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
       }
     >
       {!online && <Offline />}
-      <div className="rounded-2xl bg-panel p-4 text-center">
-        <div className="text-sm font-bold text-white/60">Código de la sala</div>
-        <div className="mb-3 select-text pl-[0.2em] text-5xl font-black tracking-[0.2em] text-cpc-yellow">{room.code}</div>
+      <div className="rounded-3xl bg-cream p-4 text-center text-ink">
+        <div className="font-bold">Código de la sala</div>
+        <div className="mb-3 flex items-center justify-center gap-2">
+          <Rays className="h-10 w-8 shrink-0" />
+          <span className="select-text pl-[0.12em] font-display text-[44px] font-extrabold leading-tight tracking-[0.12em]">{room.code}</span>
+          <Rays flip className="h-10 w-8 shrink-0" />
+        </div>
         <div className="flex flex-col">
           <ShareButton name="Invitar" text={`🐱 ¿Echamos un CatDoku? Entra en mi sala (${room.code}):\n${link}`} />
         </div>
@@ -425,10 +447,10 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
       <ul className="space-y-2">
         {room.players.map((p) => (
           <li key={p.id} className={`flex items-center gap-3 rounded-2xl bg-panel px-3 py-2 ${p.online ? '' : 'opacity-50'}`}>
-            <Cat className="h-10 w-10" fur={PLAYER_COLORS[p.color]} closed={!p.online} />
+            <Cat className="h-10 w-12 shrink-0" fur={PLAYER_COLORS[p.color]} closed={!p.online} />
             <span className="min-w-0 flex-1 truncate text-lg font-bold">{p.nick}</span>
             {p.bot === null ? (
-              <span className="text-sm text-white/60">{label(p, state.you, room.host)}</span>
+              <span className="text-sm text-cream/75">{label(p, state.you, room.host)}</span>
             ) : mine ? (
               <>
                 <button
@@ -440,34 +462,36 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
                     setLevel(next)
                     connection.send({ t: 'bot', id: p.id, level: next })
                   }}
-                  className="rounded-xl bg-panel-2 px-3 py-2 text-sm font-bold"
+                  className="flex items-center gap-1.5 rounded-xl bg-panel-2 px-2.5 py-2 text-sm font-bold"
                 >
-                  🤖 {BOTS[p.bot].name} ⇄
+                  <Icon name="bot" className="h-5 w-5" /> {BOTS[p.bot].name} <Icon name="swap" className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   disabled={!online}
                   aria-label={`Quitar a ${p.nick}`}
                   onClick={() => connection.send({ t: 'bot', id: p.id, level: null })}
-                  className="h-10 w-10 rounded-xl text-lg font-bold text-white/60"
+                  className="flex h-10 w-9 items-center justify-center rounded-xl text-cream/75"
                 >
-                  ✕
+                  <Icon name="close" className="h-5 w-5" />
                 </button>
               </>
             ) : (
-              <span className="text-sm text-white/60">🤖 {BOTS[p.bot].name}</span>
+              <span className="flex items-center gap-1.5 text-sm text-cream/75">
+                <Icon name="bot" className="h-5 w-5" /> {BOTS[p.bot].name}
+              </span>
             )}
             {p.team !== null && <TeamTag team={p.team} onChange={p.id === state.you && online ? () => connection.send({ t: 'team' }) : undefined} />}
           </li>
         ))}
       </ul>
       {addable && (
-        <Button className="w-full !py-2.5 !text-base" disabled={!online} onClick={() => connection.send({ t: 'bot', level })}>
-          🤖 Añadir un bot
+        <Button variant="ghost" className="flex w-full items-center justify-center gap-2 !py-2.5 !text-base" disabled={!online} onClick={() => connection.send({ t: 'bot', level })}>
+          <Icon name="bot" className="h-6 w-6 text-sun" /> Añadir un bot
         </Button>
       )}
       {humans < room.players.length && (
-        <p className="text-center text-sm text-white/60">Con bots, la partida no cuenta para las estadísticas.</p>
+        <p className="text-center text-sm text-cream/75">Con bots, la partida no cuenta para las estadísticas.</p>
       )}
       {callable.length > 0 && (
         <ul className="space-y-2">
@@ -493,7 +517,7 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
         <div className="flex items-center gap-3 rounded-2xl bg-panel p-4">
           <div className="min-w-0 flex-1">
             <div className="font-bold">{describe(room.options)}</div>
-            <p className="text-sm leading-snug text-white/70">{MODE_TEXT[room.options.mode].text}</p>
+            <p className="text-sm leading-snug text-cream/70">{MODE_TEXT[room.options.mode].text}</p>
           </div>
           {mine && (
             <Button className="!px-3 !py-2 !text-base" onClick={() => setEditing(true)}>
@@ -502,7 +526,7 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
           )}
         </div>
       )}
-      <p className="text-center text-sm leading-relaxed text-white/60">
+      <p className="text-center text-sm leading-relaxed text-cream/75">
         Un gato por fila, columna y color, y sin tocarse. Un toque pone una X; dos toques, un gato.{' '}
         {mode === 'coop'
           ? `Al grupo se le perdonan ${LIVES} fallos: con uno más, se pierde.`
@@ -523,7 +547,7 @@ function TeamTag({ team, onChange }: { team: number; onChange?: () => void }) {
     )
   return (
     <button type="button" aria-label={`Equipo ${name}. Cambiar`} onClick={onChange} className="w-20 rounded-xl py-1.5 text-sm font-bold" style={style}>
-      {name} ⇄
+      {name} <Icon name="swap" className="inline h-4 w-4" />
     </button>
   )
 }

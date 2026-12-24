@@ -1,11 +1,14 @@
 import { useState } from 'react'
+import duelo from '../assets/duelo.webp'
+import sentado from '../assets/sentado.webp'
 import { sfx } from '../audio/player'
 import { newGame, type GameState } from '../core/game'
 import { RULED } from '../core/hint'
 import { GRID, LESSONS, lit, marksOf, N, startLesson, tap, textOf, understood } from '../core/tutorial'
 import { Board } from './Board'
 import { Cat, XMark } from './Cat'
-import { Button } from './common'
+import { Art, Button, RayTitle } from './common'
+import { Shell } from './Shell'
 
 interface Props {
   /** Botón principal del final. */
@@ -20,9 +23,6 @@ interface Props {
 /** El tablero de la partida, sin reloj ni vidas. */
 const REGIONS = Array.from({ length: N }, (_, r) => GRID.slice(r * N, (r + 1) * N))
 const BASE = newGame({ level: 0, n: N, regions: REGIONS, solution: [] }, 0, { lives: 0, hintCostSeconds: 0 })
-
-const SCREEN =
-  'mx-auto flex h-full max-w-md flex-col overflow-y-auto px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))]'
 
 /** Las tres reglas de los gatos, tocando el tablero. */
 export function Tutorial({ playLabel, onPlay, onDaily, onExit }: Props) {
@@ -45,39 +45,40 @@ export function Tutorial({ playLabel, onPlay, onDaily, onExit }: Props) {
   const lesson = LESSONS[state.lesson]
   const last = state.lesson === LESSONS.length - 1
   return (
-    <div className={SCREEN}>
-      <div className="flex items-center justify-between">
-        <div className="flex gap-2" role="img" aria-label={`Regla ${state.lesson + 1} de ${LESSONS.length}`}>
-          {LESSONS.map((l, k) => (
-            <span key={l.rule} className={`h-2 w-8 rounded-full ${k <= state.lesson ? 'bg-cpc-yellow' : 'bg-white/20'}`} />
-          ))}
+    <Shell wide>
+      <div className="flex h-[84px] shrink-0 items-center gap-2 px-1">
+        <div className="shrink-0 grow">
+          <h1 className="text-[26px] font-extrabold leading-tight">Tutorial</h1>
+          <span className="mt-1 inline-block rounded-full bg-sun px-4 py-0.5 font-bold text-ink" aria-label={`Regla ${state.lesson + 1} de ${LESSONS.length}`}>
+            {state.lesson + 1} de {LESSONS.length}
+          </span>
         </div>
-        <button type="button" onClick={onExit} className="px-2 py-2 font-semibold text-white/70">
+        <img src={sentado} alt="" draggable={false} className="pointer-events-none h-[78px] min-w-0 shrink object-contain" />
+        <Button variant="ghost" className="shrink-0 !px-4 !py-2 !text-base" onClick={onExit}>
           Saltar
-        </button>
+        </Button>
       </div>
 
-      <h1 className="mt-1 whitespace-nowrap text-center text-[min(1.25rem,5.4vw)] font-black text-cpc-yellow">{lesson.rule}</h1>
-      <div className="my-3 flex h-[104px] shrink-0 items-center gap-3 rounded-2xl bg-panel px-3">
-        <Cat className="h-12 w-12 shrink-0" closed={state.clash !== null} />
-        <p aria-live="polite" className="leading-snug text-white/90">
-          {textOf(state)}
-        </p>
+      <h2 className="whitespace-nowrap text-center text-[min(1.5rem,6vw)] font-extrabold">{lesson.rule}</h2>
+      <p aria-live="polite" className="mt-1 flex min-h-[66px] items-center justify-center text-center font-medium leading-snug">
+        {textOf(state)}
+      </p>
+
+      <div className="board-area my-1">
+        <div className="board-fit">
+          <Board
+            key={state.lesson}
+            game={game}
+            onTap={touch}
+            onCat={touch}
+            onPaint={() => {}}
+            wave={state.placed !== null}
+            clash={state.clash ? [lesson.cat, state.clash.cell] : undefined}
+          />
+        </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[calc(100dvh-320px)] p-1">
-        <Board
-          key={state.lesson}
-          game={game}
-          onTap={touch}
-          onCat={touch}
-          onPaint={() => {}}
-          wave={state.placed !== null}
-          clash={state.clash ? [lesson.cat, state.clash.cell] : undefined}
-        />
-      </div>
-
-      <div className="mt-auto flex min-h-[76px] flex-col justify-end pt-3">
+      <div className="flex min-h-[68px] flex-col justify-end">
         {state.clash && (
           <Button
             variant="primary"
@@ -95,40 +96,41 @@ export function Tutorial({ playLabel, onPlay, onDaily, onExit }: Props) {
           </Button>
         )}
       </div>
-    </div>
+    </Shell>
   )
 }
 
 function Summary({ playLabel, onPlay, onDaily, onExit }: Props) {
   return (
-    <div className={SCREEN}>
-      <h1 className="mb-3 text-center text-2xl font-black text-cpc-yellow">¡Ya sabes jugar!</h1>
-      <ol className="space-y-2 rounded-2xl bg-panel p-3">
-        {LESSONS.map((l, k) => (
-          <li key={l.rule} className="flex items-center gap-3 whitespace-nowrap text-[min(1rem,4.4vw)] font-bold">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cpc-yellow text-ink">{k + 1}</span>
-            {l.rule}
-          </li>
-        ))}
-      </ol>
-      <h2 className="mb-2 mt-4 font-bold text-white/80">En la partida</h2>
-      <div className="space-y-2 text-[15px] leading-snug text-white/85">
-        <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/85">
-            <Cat className="h-9 w-9" />
-          </span>
-          <p>
-            <b>Toca dos veces</b> o <b>mantén pulsado</b> para poner un gato.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
-          <XMark color="#fff" className="h-10 w-10 shrink-0" />
-          <p>
-            <b>Toca</b> o <b>desliza</b> para tachar las casillas donde no puede haber gato.
-          </p>
+    <Shell>
+      <div className="min-h-0 flex-1 overflow-y-auto pt-3">
+        <RayTitle>¡Ya sabes jugar!</RayTitle>
+        <Art src={duelo} className="my-2 max-h-[20dvh]" />
+        <ol className="space-y-2 rounded-2xl bg-panel p-3">
+          {LESSONS.map((l, k) => (
+            <li key={l.rule} className="flex items-center gap-3 whitespace-nowrap text-[min(1rem,4.4vw)] font-bold">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sun text-ink">{k + 1}</span>
+              {l.rule}
+            </li>
+          ))}
+        </ol>
+        <h2 className="mb-2 mt-4 font-bold">En la partida</h2>
+        <div className="space-y-2 font-medium leading-snug">
+          <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
+            <Cat className="h-10 w-12 shrink-0" />
+            <p>
+              <b>Toca dos veces</b> o <b>mantén pulsado</b> para poner un gato.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
+            <XMark color="#fef1de" className="h-10 w-12 shrink-0" />
+            <p>
+              <b>Toca</b> o <b>desliza</b> para tachar las casillas donde no puede haber gato.
+            </p>
+          </div>
         </div>
       </div>
-      <div className="mt-auto flex flex-col gap-3 pt-5">
+      <div className="flex flex-col gap-3 pt-3">
         <Button variant="primary" onClick={onPlay}>
           {playLabel}
         </Button>
@@ -139,10 +141,10 @@ function Summary({ playLabel, onPlay, onDaily, onExit }: Props) {
             </Button>
           )}
           <Button variant="ghost" className="flex-1 !px-2" onClick={onExit}>
-            Menú
+            Inicio
           </Button>
         </div>
       </div>
-    </div>
+    </Shell>
   )
 }
