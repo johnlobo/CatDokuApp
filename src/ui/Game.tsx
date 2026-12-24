@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import triste from '../assets/triste.webp'
 import { cueFor } from '../audio/cues'
 import { sfx, useMusic } from '../audio/player'
 import {
@@ -20,7 +21,9 @@ import { hintText, ONE, TRIAL } from '../core/hint'
 import type { Level } from '../core/types'
 import type { Resume } from '../storage'
 import { Board } from './Board'
-import { Button, Dialog, formatTime } from './common'
+import { Art, Button, Dialog, EndScreen, formatTime } from './common'
+import { Icon } from './Icon'
+import { MenuContext, Shell } from './Shell'
 
 export interface Result {
   time: number
@@ -75,11 +78,13 @@ export function Game(props: Props) {
   }, [game])
 
   // Con la partida parada suena la música; mientras se juega, solo los efectos
-  useMusic(game.status === 'won' ? result !== null : game.status !== 'playing')
+  const { open } = useContext(MenuContext)
+  // Suena también con la partida parada en el menú
+  useMusic(open || (game.status === 'won' ? result !== null : game.status !== 'playing'))
 
-  // Reloj: avanza mientras se juega y la app está a la vista
+  // Reloj: avanza mientras se juega, con la app a la vista y sin el menú delante
   useEffect(() => {
-    if (game.status !== 'playing') return
+    if (game.status !== 'playing' || open) return
     let last = performance.now()
     const id = window.setInterval(() => {
       const now = performance.now()
@@ -88,7 +93,7 @@ export function Game(props: Props) {
       if (document.visibilityState === 'visible') setGame((g) => tick(g, dt))
     }, 250)
     return () => window.clearInterval(id)
-  }, [game.status])
+  }, [game.status, open])
 
   // Avisar de la partida a medias, o del resultado al terminar
   useEffect(() => {
@@ -129,43 +134,30 @@ export function Game(props: Props) {
   const low = remaining < 60
 
   return (
-    <div className="mx-auto flex h-full max-w-lg flex-col px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
-      <header className="mb-3 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Volver"
-          className="flex h-11 w-11 items-center justify-center rounded-xl bg-panel text-2xl text-white/80 active:bg-panel-2"
-        >
-          ‹
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="whitespace-nowrap text-lg font-extrabold leading-tight">{title}</div>
-          <div className="truncate text-sm text-white/60">
-            {subtitle}
-          </div>
+    <Shell wide title={title} pill={subtitle} back={onBack}>
+      <div className="flex gap-2 pt-2.5">
+        <div className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-bar px-2 py-1.5 font-bold ring-1 ring-inset ring-line/50" role="group" aria-label={`Vidas: ${game.lives}`}>
+          Vidas:
+          <span className="flex gap-1">
+            {Array.from({ length: Math.max(rules.lives, game.lives) }, (_, k) => (
+              <Icon key={k} name={k < game.lives ? 'heart' : 'heartEmpty'} className={`h-5 w-5 ${k < game.lives ? 'text-[#fb5c60]' : 'text-cream/50'}`} />
+            ))}
+          </span>
         </div>
-        <div className="rounded-xl bg-panel px-2.5 py-1.5 text-center">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Vidas</div>
-          <div className="text-lg font-extrabold leading-tight text-[#ff6b8b]">{game.lives > 0 ? '♥'.repeat(game.lives) : '–'}</div>
+        <div className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-bar px-2 py-1.5 font-bold ring-1 ring-inset ring-line/50">
+          <Icon name="clock" className="h-5 w-5 text-sun" />
+          Tiempo: <span className={`tabular-nums ${low ? 'text-alert' : ''}`}>{formatTime(game.elapsed)}</span>
         </div>
-        <div className="min-w-[78px] rounded-xl bg-panel px-2.5 py-1.5 text-center">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Tiempo</div>
-          <div className={`text-lg font-extrabold tabular-nums leading-tight ${low ? 'text-[#ff5a5f]' : 'text-cpc-yellow'}`}>
-            {formatTime(game.elapsed)}
-          </div>
-        </div>
-      </header>
-
-      <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-panel">
+      </div>
+      <div className="mt-2 h-1.5 shrink-0 overflow-hidden rounded-full bg-panel">
         <div
-          className={`h-full rounded-full transition-[width] duration-300 ${low ? 'bg-[#ff5a5f]' : 'bg-cpc-orange'}`}
+          className={`h-full rounded-full transition-[width] duration-300 ${low ? 'bg-alert' : 'bg-sun'}`}
           style={{ width: `${(remaining / timeLimit) * 100}%` }}
         />
       </div>
 
-      <div className="flex flex-1 items-center justify-center">
-        <div className="w-full max-w-[min(100%,calc(100dvh-270px))]">
+      <div className="board-area my-2">
+        <div className="board-fit">
           <Board
             game={game}
             wave={wave}
@@ -176,84 +168,82 @@ export function Game(props: Props) {
         </div>
       </div>
 
-      <div className="mt-3 min-h-[112px]">
+      <div className="flex min-h-[124px] flex-col justify-end">
         {hint ? (
-          <div className="fade-up rounded-2xl bg-panel p-3 ring-1 ring-cpc-yellow/40">
-            <p className="mb-2 text-center text-base font-semibold text-cpc-yellow">{hintText(hint)}</p>
+          <div className="fade-up rounded-2xl bg-panel p-3">
+            <p className="mb-2.5 text-center text-base font-bold leading-snug">{hintText(hint)}</p>
             <div className="flex gap-2">
               {hint.kind === ONE && game.focus === null && (
-                <Button className="flex-1 !py-2.5 !text-base" variant="primary" onClick={() => setGame((g) => requestHint(g, rules))}>
+                <Button className="flex-1 !px-2 !py-2.5 !text-base" variant="primary" onClick={() => setGame((g) => requestHint(g, rules))}>
                   Ver la casilla
                 </Button>
               )}
               {hint.kind === TRIAL && (
-                <Button className="flex-1 !py-2.5 !text-base" variant="primary" onClick={() => setGame((g) => requestHint(g, rules))}>
+                <Button className="flex-1 !px-2 !py-2.5 !text-base" variant="primary" onClick={() => setGame((g) => requestHint(g, rules))}>
                   Poner la X
                 </Button>
               )}
-              <Button className="flex-1 !py-2.5 !text-base" variant="ghost" onClick={() => setGame((g) => dismissHint(g))}>
+              <Button className="flex-1 !px-2 !py-2.5 !text-base" variant="ghost" onClick={() => setGame((g) => dismissHint(g))}>
                 Entendido
               </Button>
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
-            <div className="flex gap-2">
-              <Button className="flex-1 !px-2" disabled={!canUndo(game)} onClick={() => setGame((g) => undo(g))}>
-                Deshacer
+          <div className="flex flex-col gap-2.5">
+            <div className="flex gap-3">
+              <Button className="flex flex-1 items-center justify-center gap-2 !px-2" variant="ghost" disabled={!canUndo(game)} onClick={() => setGame((g) => undo(g))}>
+                <Icon name="undo" className="h-6 w-6 text-sun" /> Deshacer
               </Button>
               <Button
-                className="flex-1 !px-2"
+                className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap !px-2"
+                variant="primary"
                 disabled={game.status !== 'playing'}
                 onClick={() => setGame((g) => requestHint(g, rules))}
               >
-                Pista <span className="text-sm font-semibold text-cpc-yellow">+{nextCost} s</span>
+                <Icon name="bulb" /> Pista +{nextCost} s
               </Button>
             </div>
-            <p className="text-center text-xs text-white/50">Toca o desliza: X · Toca dos veces o mantén pulsado: gato</p>
+            <Help />
           </div>
         )}
       </div>
 
       {game.status === 'mistake' && (
         <Dialog title="Ahí no hay gato" tone="red">
-          <p className="mb-5 text-white/80">Te has quedado sin vidas: el próximo error termina la partida.</p>
+          <p className="mb-5 text-cream/85">Te has quedado sin vidas: el próximo error termina la partida.</p>
           <Button variant="primary" className="w-full" onClick={() => setGame((g) => acknowledge(g))}>
             Seguir
           </Button>
         </Dialog>
       )}
-      {game.status === 'lost' && (
-        <Dialog title="Fin de la partida" tone="red">
-          <p className="mb-5 text-white/80">
-            Ahí tampoco había gato. {lostNote}
+      {(game.status === 'lost' || game.status === 'timeup') && (
+        <EndScreen
+          title={game.status === 'lost' ? 'Fin de la partida' : 'Tiempo agotado'}
+          subtitle={`${title} · ${subtitle}`}
+          art={<Art src={triste} />}
+          footer={
+            <>
+              <Button variant="primary" className="!text-[22px]" onClick={retry}>
+                Volver a intentar
+              </Button>
+              <Button variant="ghost" onClick={onBack}>
+                {backLabel}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-lg font-bold">
+            {game.status === 'lost' ? 'Te has quedado sin vidas.' : `El límite de este tramo es ${formatTime(timeLimit)}.`}
           </p>
-          <div className="flex flex-col gap-2">
-            <Button variant="primary" onClick={retry}>
-              Reintentar
-            </Button>
-            <Button variant="ghost" onClick={onBack}>
-              {backLabel}
-            </Button>
-          </div>
-        </Dialog>
-      )}
-      {game.status === 'timeup' && (
-        <Dialog title="Tiempo agotado" tone="red">
-          <p className="mb-5 text-white/80">
-            El límite de este tramo es {formatTime(timeLimit)}. {lostNote}
-          </p>
-          <div className="flex flex-col gap-2">
-            <Button variant="primary" onClick={retry}>
-              Reintentar
-            </Button>
-            <Button variant="ghost" onClick={onBack}>
-              {backLabel}
-            </Button>
-          </div>
-        </Dialog>
+          {lostNote && <p className="-mt-2 font-medium text-cream/80">{lostNote}</p>}
+        </EndScreen>
       )}
       {game.status === 'won' && result && renderWin(result, retry)}
-    </div>
+    </Shell>
   )
+}
+
+/** Cómo se marca, debajo del tablero. */
+export function Help() {
+  return <p className="text-center text-[13px] font-medium leading-snug text-cream/75">Un toque o deslizar: X · Dos toques o mantener: gato</p>
 }

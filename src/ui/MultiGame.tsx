@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import dormido from '../assets/dormido.webp'
+import duelo from '../assets/duelo.webp'
+import triste from '../assets/triste.webp'
 import { sfx } from '../audio/player'
 import { canUndo, newGame, receiveCats, rejectCat, setX, toggleX, undo, type GameState } from '../core/game'
 import { CAT, X, type Mark } from '../core/types'
@@ -7,10 +10,13 @@ import type { Connection, Room, Snapshot } from '../net/connection'
 import type { PlayerView } from '../net/protocol'
 import { Board } from './Board'
 import { Cat } from './Cat'
-import { Button, Dialog, formatTime } from './common'
+import { Art, Button, Dialog, EndScreen, formatTime } from './common'
 import { useHome, Versus } from './Friends'
+import { Help } from './Game'
+import { Icon } from './Icon'
 import { MODE_TEXT, TEAMS } from './modes'
-import { PLAYER_COLORS } from './palette'
+import { FUR, PLAYER_COLORS } from './palette'
+import { Shell } from './Shell'
 
 /** Milisegundos que faltan para `deadline` (performance.now()); se vuelve a pintar cada décima. */
 function useLeft(deadline: number | null): number {
@@ -61,44 +67,35 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
   }, [phase, seconds])
 
   return (
-    <div className="mx-auto flex h-full max-w-lg flex-col px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
-      <header className="mb-2 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => (phase === 'finished' ? onLeave() : setLeaving(true))}
-          aria-label="Salir"
-          className="flex h-11 w-11 items-center justify-center rounded-xl bg-panel text-2xl text-white/80 active:bg-panel-2"
-        >
-          ‹
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="whitespace-nowrap text-lg font-extrabold leading-tight">{MODE_TEXT[options.mode].name}</div>
-          <div className="truncate text-sm text-white/60">
-            {options.n}×{options.n}
-            {rounds ? ` · Ronda ${room.round}` : ''}
-          </div>
+    <Shell
+      wide
+      title={MODE_TEXT[options.mode].name}
+      pill={`${options.n}×${options.n}${rounds ? ` · Ronda ${room.round}` : ''}`}
+      back={() => (phase === 'finished' ? onLeave() : setLeaving(true))}
+      backLabel="Salir"
+    >
+      {(lives !== null || phase === 'playing') && (
+        <div className="flex justify-center gap-2 pt-2">
+          {lives !== null && (
+            <div role="img" className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-bar px-2 py-1.5 font-bold ring-1 ring-inset ring-line/50" aria-label={`${Math.max(0, lives)} vidas`}>
+              Vidas:
+              <span className="flex gap-1">
+                {Array.from({ length: LIVES }, (_, k) => (
+                  <Icon key={k} name={k < lives ? 'heart' : 'heartEmpty'} className={`h-5 w-5 ${k < lives ? 'text-[#fb5c60]' : 'text-cream/50'}`} />
+                ))}
+              </span>
+            </div>
+          )}
+          {phase === 'playing' && (
+            <div className={`flex items-center justify-center gap-2 rounded-xl bg-cream px-4 py-1.5 font-bold text-ink ${lives === null ? '' : 'flex-1'}`}>
+              <Icon name="clock" className="h-5 w-5" />
+              <span className="font-medium">Quedan</span>
+              <span className={`tabular-nums ${seconds < 30 ? 'text-danger' : ''}`}>{formatTime(seconds)}</span>
+            </div>
+          )}
         </div>
-        {lives !== null && (
-          <div className="rounded-xl bg-panel px-2.5 py-1.5 text-center" aria-label={`${Math.max(0, lives)} vidas`}>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Vidas</div>
-            <div className="text-lg leading-tight">
-              {Array.from({ length: LIVES }, (_, k) => (
-                <span key={k} className={k < lives ? 'text-[#ff5a5f]' : 'text-white/20'}>
-                  ♥
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-        {phase === 'playing' && (
-          <div className="min-w-[78px] rounded-xl bg-panel px-2.5 py-1.5 text-center">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">Quedan</div>
-            <div className={`text-lg font-extrabold tabular-nums leading-tight ${seconds < 30 ? 'text-[#ff5a5f]' : 'text-cpc-yellow'}`}>
-              {formatTime(seconds)}
-            </div>
-          </div>
-        )}
-      </header>
+      )}
+      <div className="pt-2" />
       <Players room={room} you={state.you} />
       {!online && <Offline />}
 
@@ -117,8 +114,8 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
         />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-4" role="timer">
-          <div className="text-xl font-bold text-white/70">{rounds ? `Ronda ${room.round}` : 'Preparados'}</div>
-          <div key={seconds} className="cat-pop text-9xl font-black tabular-nums text-cpc-yellow drop-shadow-[0_5px_0_#800000]">
+          <div className="text-xl font-bold text-cream/70">{rounds ? `Ronda ${room.round}` : 'Preparados'}</div>
+          <div key={seconds} className="cat-pop font-display text-9xl font-black tabular-nums text-sun">
             {Math.min(3, Math.max(1, seconds))}
           </div>
         </div>
@@ -126,7 +123,7 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
 
       {leaving && (
         <Dialog title="¿Salir de la partida?" tone="red">
-          <p className="mb-5 text-white/80">Pierdes tu sitio y los demás siguen sin ti.</p>
+          <p className="mb-5 text-cream/80">Pierdes tu sitio y los demás siguen sin ti.</p>
           <div className="flex flex-col gap-2">
             <Button variant="danger" onClick={onLeave}>
               Salir
@@ -137,13 +134,13 @@ export function MultiGame({ state, connection, onWrong, autoMark, onLeave }: Pro
           </div>
         </Dialog>
       )}
-    </div>
+    </Shell>
   )
 }
 
 export function Offline() {
   return (
-    <p role="status" className="rounded-xl bg-[#ff8000]/25 px-3 py-1.5 text-center text-sm font-bold ring-1 ring-cpc-orange/60">
+    <p role="status" className="rounded-xl bg-panel-2 px-3 py-1.5 text-center text-sm font-bold ring-1 ring-sun/60">
       Sin conexión. Volviendo a la partida…
     </p>
   )
@@ -163,7 +160,12 @@ function Players({ room, you }: { room: Room; you: number }) {
                 {name}
                 <span className="tabular-nums">
                   {cats}
-                  {options.wins > 1 && ` · ${Math.max(0, ...members.map((p) => p.points))}/${options.wins}★`}
+                  {options.wins > 1 && (
+                    <>
+                      {' · '}
+                      {Math.max(0, ...members.map((p) => p.points))}/{options.wins} <Icon name="star" className="inline h-3 w-3 align-[-1px]" />
+                    </>
+                  )}
                 </span>
               </div>
               <PlayerList players={members} room={room} you={you} />
@@ -187,27 +189,29 @@ function PlayerList({ players, room, you }: { players: PlayerView[]; room: Room;
   const full = marathon ? Math.max(1, ...room.players.map((p) => p.score)) : options.n
   if (!players.length) return null
   return (
-    <ul className=" grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(4, players.length)}, minmax(0, 1fr))` }}>
+    <ul className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(4, players.length)}, minmax(0, 1fr))` }}>
       {players.map((p) => (
         <li
           key={p.id}
           aria-label={`${p.nick}${p.bot === null ? '' : ' (bot)'}: ${p.score} ${marathon ? 'tableros' : 'gatos'}${rounds ? `, ${p.points} de ${options.wins} rondas` : ''}${p.online ? '' : ', sin conexión'}`}
-          className={`relative overflow-hidden rounded-xl bg-panel px-1.5 py-1 ${p.id === you ? 'ring-2 ring-white/70' : ''} ${p.online && !p.out ? '' : 'opacity-45'}`}
+          className={`relative overflow-hidden rounded-xl bg-panel px-1.5 py-1 ${p.id === you ? 'ring-2 ring-cream' : ''} ${p.online && !p.out ? '' : 'opacity-45'}`}
         >
           <div className="flex items-center gap-1">
             <div className="relative shrink-0">
-              <Cat className="h-7 w-7" fur={PLAYER_COLORS[p.color]} closed={!p.online || p.out > 0} />
+              <Cat className="h-7 w-8" fur={PLAYER_COLORS[p.color]} closed={!p.online || p.out > 0} />
               {p.bot !== null && (
-                <span aria-hidden="true" className="absolute -bottom-1 -right-1 text-[11px] leading-none">
-                  🤖
-                </span>
+                <Icon name="bot" className="absolute -left-1 -top-0.5 h-4 w-4 rounded bg-ink p-px text-cream" />
               )}
             </div>
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate text-xs font-bold text-white/80">{p.nick}</div>
-              <div className="flex items-baseline justify-between text-sm font-extrabold tabular-nums">
-                {p.playing || p.out === room.round ? p.score : <span className="text-xs font-semibold text-white/50">{p.out ? 'fuera' : 'espera'}</span>}
-                {rounds && <span className="text-xs text-cpc-yellow">{p.points}/{options.wins}★</span>}
+              <div className="truncate text-xs font-bold text-cream/80">{p.nick}</div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-1 text-sm font-extrabold tabular-nums">
+                {p.playing || p.out === room.round ? p.score : <span className="text-xs font-medium text-cream/70">{p.out ? 'fuera' : 'espera'}</span>}
+                {rounds && (
+                  <span className="whitespace-nowrap text-xs text-sun">
+                    {p.points}/{options.wins} <Icon name="star" className="inline h-3 w-3 align-[-1px]" />
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -377,7 +381,7 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
       cats.map(([i, id]) => {
         const p = owner.get(id)
         const friend = id === you || (team !== null && p?.team === team)
-        return [i, { fur: p ? PLAYER_COLORS[p.color] : '#8b8798', rival: against && !friend }]
+        return [i, { fur: p ? PLAYER_COLORS[p.color] : FUR.grey, rival: against && !friend }]
       }),
     )
   }, [cats, players, you, team, mode])
@@ -397,8 +401,8 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
 
   return (
     <>
-      <div className="flex flex-1 items-center justify-center">
-        <div className="w-full max-w-[min(100%,calc(100dvh-var(--around)))]" style={{ '--around': mode === 'teams' ? '345px' : '310px' } as CSSProperties}>
+      <div className="board-area mb-2">
+        <div className="board-fit">
           <Board
             locked={locked}
             game={canPlay || locked ? game : { ...game, status: 'won' }}
@@ -421,11 +425,11 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
           />
         </div>
       </div>
-      <div className="mt-3 min-h-[112px]">
+      <div className="flex min-h-[96px] flex-col justify-end">
         {!playing ? (
           <Result room={room} you={you} at={at} online={online} connection={connection} onLeave={onLeave} />
         ) : !me?.playing ? (
-          <p className="rounded-2xl bg-panel p-4 text-center font-semibold text-white/80">
+          <p className="rounded-2xl bg-panel p-4 text-center font-medium text-cream/80">
             {me?.out
               ? `Has caído en la ronda ${me.out}. Estás viendo a quien va primero.`
               : mode === 'coop' || mode === 'knockout'
@@ -433,35 +437,36 @@ function Round({ room, match, you, at, online, connection, onWrong, autoMark, on
                 : 'Has llegado con la ronda empezada: juegas en la siguiente.'}
           </p>
         ) : mode === 'knockout' && me.score === match.n ? (
-          <p className="rounded-2xl bg-panel p-4 text-center font-bold text-cpc-yellow">¡Completado! Te has salvado. Faltan los demás…</p>
+          <p className="rounded-2xl bg-panel p-4 text-center font-bold text-sun">¡Completado! Te has salvado. Faltan los demás…</p>
         ) : (
           <div className="flex flex-col gap-2">
             {locked ? (
-              <div role="status" className="relative overflow-hidden rounded-2xl bg-[#6e0d12] px-5 py-3.5 text-center text-lg font-bold">
-                <div className="absolute inset-y-0 left-0 bg-[#c0262d]" style={{ width: `${Math.min(100, blocked / 50)}%` }} />
+              <div role="status" className="relative overflow-hidden rounded-2xl bg-[#6e1026] px-5 py-3.5 text-center text-lg font-bold">
+                <div className="absolute inset-y-0 left-0 bg-danger" style={{ width: `${Math.min(100, blocked / 50)}%` }} />
                 <span className="relative">{wrong.size ? 'Ahí no hay gato. Espera' : 'Tablero nuevo en'} {Math.ceil(blocked / 1000)} s</span>
               </div>
             ) : coop ? (
-              <p className="rounded-2xl bg-panel px-4 py-3.5 text-center font-bold text-white/85">
+              <p className="rounded-2xl bg-panel px-4 py-3.5 text-center font-bold text-cream/85">
                 {cats.length} de {match.n} gatos entre todos
               </p>
             ) : (
               <div className="flex gap-2">
-                <Button className="flex-1 !px-2" disabled={!canUndo(game)} onClick={() => setGame((g) => undo(g))}>
-                  Deshacer
+                <Button variant="ghost" className="flex flex-1 items-center justify-center gap-2 !px-2" disabled={!canUndo(game)} onClick={() => setGame((g) => undo(g))}>
+                  <Icon name="undo" className="h-6 w-6 text-sun" /> Deshacer
                 </Button>
                 {mode === 'marathon' && (
                   <Button
-                    className="flex-1 !px-2"
+                    variant="primary"
+                    className="flex flex-1 items-center justify-center gap-2 !px-2"
                     disabled={!online}
                     onClick={() => connection.send({ t: 'move', round: room.round, move: { skip: match.board } })}
                   >
-                    Saltar <span className="text-sm text-cpc-yellow">5 s</span>
+                    <Icon name="skip" /> Saltar +5 s
                   </Button>
                 )}
               </div>
             )}
-            <p className="text-center text-xs text-white/60">Toca o desliza: X · Toca dos veces o mantén pulsado: gato</p>
+            <Help />
           </div>
         )}
       </div>
@@ -487,6 +492,15 @@ function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
   const left = useLeft(room.left === null ? null : at + room.left)
   const { me } = useHome()
   const { mode } = room.options
+  // Primero se ve el tablero resuelto, con la ola de gatos, y luego el resultado
+  const [shown, setShown] = useState(false)
+  const [peeked, setPeeked] = useState(false)
+  const finished = room.phase === 'finished'
+  useEffect(() => {
+    if (!finished) return
+    const id = window.setTimeout(() => setShown(true), 1600)
+    return () => window.clearTimeout(id)
+  }, [finished])
   const teamName = (id: number) => `el equipo ${TEAMS[room.players.find((p) => p.id === id)?.team ?? 0].name}`
   if (room.phase === 'roundEnd') {
     const [first] = room.roundWinners
@@ -509,11 +523,11 @@ function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
               ? `La ronda es para ${winner.nick}`
               : 'Nadie gana la ronda'
     return (
-      <div className="fade-up rounded-2xl bg-panel p-4 text-center ring-1 ring-cpc-yellow/40">
-        <p className="text-xl font-extrabold text-cpc-yellow">
+      <div className="fade-up rounded-2xl bg-panel p-4 text-center">
+        <p className="font-display text-xl font-extrabold text-sun">
           {text}
         </p>
-        <p className="mt-1 text-white/70">Siguiente ronda en {Math.ceil(left / 1000)}…</p>
+        <p className="mt-1 text-cream/70">Siguiente ronda en {Math.ceil(left / 1000)}…</p>
       </div>
     )
   }
@@ -537,13 +551,60 @@ function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
   const against = mode === 'coop' ? [] : room.players.filter((p) => team === null || p.team !== team)
   const rivals = (me?.friends ?? []).filter((f) => against.some((p) => p.pid === f.pid)).slice(0, 4)
   const bots = room.players.some((p) => p.bot !== null)
-  const small = '!px-2 !py-2.5 !text-base'
+  const text = title.replace(/^./, (c) => c.toUpperCase())
+  if (!shown)
+    return (
+      <div className="fade-up flex items-center gap-3 rounded-2xl bg-panel p-3">
+        <p className="min-w-0 flex-1 text-center font-display text-lg font-extrabold leading-tight text-sun">{text}</p>
+        {peeked && (
+          <Button className="!px-4 !py-2.5 !text-base" variant="primary" onClick={() => setShown(true)}>
+            Resultado
+          </Button>
+        )}
+      </div>
+    )
+
   return (
-    <div className="fade-up rounded-2xl bg-panel p-3 text-center ring-1 ring-cpc-yellow/40">
-      <p className="mb-2 text-xl font-extrabold text-cpc-yellow">{title}</p>
-      {bots && <p className="-mt-1 mb-2 text-sm text-white/60">Con bots no cuenta para las estadísticas.</p>}
+    <EndScreen
+      title={text}
+      subtitle={`${MODE_TEXT[mode].name} · ${room.options.n}×${room.options.n}`}
+      art={<Art src={won ? duelo : mode === 'coop' ? triste : dormido} className="max-h-[26dvh]" />}
+      footer={
+        <>
+          {room.host === you ? (
+            <Button variant="primary" className="!text-[22px]" disabled={!room.ready || !online} onClick={() => connection.send({ t: 'start' })}>
+              Revancha
+            </Button>
+          ) : (
+            <p className="py-1 text-center font-bold text-cream/85">La revancha la pone {host?.nick}.</p>
+          )}
+          <div className="flex gap-3">
+            <Button
+              className="flex-1 !px-2 !text-base"
+              onClick={() => {
+                setPeeked(true)
+                setShown(false)
+              }}
+            >
+              Ver tablero
+            </Button>
+            {room.host === you && (
+              <Button className="flex-1 !px-2 !text-base" disabled={!online} onClick={() => connection.send({ t: 'lobby' })}>
+                Sala
+              </Button>
+            )}
+            <Button className="flex-1 !px-2 !text-base" variant="ghost" onClick={onLeave}>
+              Salir
+            </Button>
+          </div>
+        </>
+      }
+    >
+      {!online && <Offline />}
+      <Ranking room={room} you={you} />
+      {bots && <p className="text-sm font-medium text-cream/75">Con bots no cuenta para las estadísticas.</p>}
       {!bots && rivals.length > 0 && (
-        <p className="-mt-1 mb-2 flex flex-wrap justify-center gap-x-4 text-sm text-white/70">
+        <p className="flex flex-wrap justify-center gap-x-4 font-medium text-cream/85">
           {rivals.map((f) => (
             <span key={f.pid}>
               Tú <Versus friend={f} /> {f.nick}
@@ -551,26 +612,41 @@ function Result({ room, you, at, online, connection, onLeave }: ResultProps) {
           ))}
         </p>
       )}
-      {room.host === you ? (
-        <div className="flex gap-2">
-          <Button className={`flex-1 ${small}`} variant="primary" disabled={!room.ready || !online} onClick={() => connection.send({ t: 'start' })}>
-            Revancha
-          </Button>
-          <Button className={`flex-1 ${small}`} disabled={!online} onClick={() => connection.send({ t: 'lobby' })}>
-            Sala
-          </Button>
-          <Button className={`flex-1 ${small}`} variant="ghost" onClick={onLeave}>
-            Salir
-          </Button>
-        </div>
-      ) : (
-        <div className="flex items-center gap-2">
-          <p className="flex-1 text-sm text-white/70">La revancha la pone {host?.nick}.</p>
-          <Button className="!px-4 !py-2.5 !text-base" variant="ghost" onClick={onLeave}>
-            Salir
-          </Button>
-        </div>
-      )}
-    </div>
+    </EndScreen>
+  )
+}
+
+/** Cómo ha quedado cada uno, con quien gana arriba. */
+function Ranking({ room, you }: { room: Room; you: number }) {
+  const { options, champions } = room
+  const first = (p: PlayerView) => (champions.includes(p.id) ? 1 : 0)
+  const list = [...room.players].sort((a, b) => first(b) - first(a) || (b.out || 99) - (a.out || 99) || b.points - a.points || b.score - a.score)
+  const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`
+  const result = (p: PlayerView) =>
+    options.mode === 'knockout'
+      ? p.out
+        ? `cae en la ${p.out}`
+        : first(p)
+          ? 'en pie'
+          : ''
+      : options.wins > 1
+        ? many(p.points, 'ronda', 'rondas')
+        : options.mode === 'marathon'
+          ? many(p.score, 'tablero', 'tableros')
+          : many(p.score, 'gato', 'gatos')
+  return (
+    <ul className="w-full space-y-1.5 text-left">
+      {list.map((p) => (
+        <li key={p.id} className={`flex items-center gap-3 rounded-2xl px-3 ${list.length > 4 ? 'py-1' : 'py-2'} ${first(p) ? 'bg-panel-2' : 'bg-panel'} ${p.online ? '' : 'opacity-60'}`}>
+          <Cat className="h-9 w-11 shrink-0" fur={PLAYER_COLORS[p.color]} closed={!first(p)} />
+          <span className="min-w-0 flex-1 truncate text-lg font-bold">
+            {p.id === you ? 'Tú' : p.nick}
+            {p.team !== null && <span className="ml-2 text-sm" style={{ color: TEAMS[p.team].color }}>{TEAMS[p.team].name}</span>}
+          </span>
+          {p.bot !== null && <Icon name="bot" className="h-5 w-5 text-cream/70" />}
+          <span className="font-bold tabular-nums">{result(p)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { setAudioOptions, useAudioUnlock, useMusic } from './audio/player'
 import { dailyLevel, dayNumber, type DailyPack } from './core/daily'
 import type { LevelPack } from './core/types'
@@ -6,13 +6,14 @@ import { parseCode } from './net/protocol'
 import { home } from './net/home'
 import { openSeat } from './net/saved'
 import { EMPTY_PROGRESS, loadProgress, saveProgress, type Progress } from './storage'
-import { DailyDone, DailyGame } from './ui/Daily'
+import { DailyDone, DailyGame, DailyIntro } from './ui/Daily'
 import { InviteBanner } from './ui/Friends'
 import { LevelGame } from './ui/LevelGame'
 import { Levels } from './ui/Levels'
-import { Menu } from './ui/Menu'
+import { Menu, Settings } from './ui/Menu'
 import { Multi } from './ui/Multi'
 import { Rules } from './ui/Rules'
+import { MenuContext, MenuSheet, type Option } from './ui/Shell'
 import { Tutorial } from './ui/Tutorial'
 
 type Home = 'menu' | 'levels'
@@ -21,6 +22,7 @@ type Screen =
   | { name: 'daily' }
   | { name: 'dailyGame'; day: number }
   | { name: 'rules' }
+  | { name: 'settings' }
   | { name: 'tutorial' }
   | { name: 'multi'; invite: string | null; run: number }
   | { name: 'game'; level: number; run: number; from: Home }
@@ -71,6 +73,7 @@ function Screens() {
   const [error, setError] = useState(false)
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [screen, setScreen] = useState<Screen>(() => firstScreen(progress.tutorial))
+  const [open, setOpen] = useState(false)
   const now = useNow()
   useAudioUnlock()
   useEffect(() => setAudioOptions(progress.music, progress.sound), [progress.music, progress.sound])
@@ -107,8 +110,11 @@ function Screens() {
     saveProgress(next)
   }, [])
 
+  const toggle = (option: Option) => update((p) => ({ ...p, [option]: !p[option] }))
+  const bar = useMemo(() => ({ open, show: () => setOpen(true) }), [open])
+
   if (error) return <p className="p-8 text-center">No se han podido cargar los niveles.</p>
-  if (!pack) return <p className="p-8 text-center text-white/60">Cargando…</p>
+  if (!pack) return <p className="p-8 text-center text-cream/70">Cargando…</p>
 
   const total = pack.levels.length
   const rules = { lives: pack.lives, hintCostSeconds: pack.hintCostSeconds }
@@ -117,8 +123,9 @@ function Screens() {
   const play = (level: number, from: Home) => setScreen({ name: 'game', level, run: Date.now(), from })
 
   const next = Math.min(progress.completed + 1, total)
-  const openDaily = () => setScreen(progress.daily.results[today] ? { name: 'daily' } : { name: 'dailyGame', day: today })
+  const openDaily = () => setScreen({ name: 'daily' })
 
+  const content = () => {
   if (screen.name === 'tutorial') {
     const leave = (go: () => void) => () => {
       update((p) => (p.tutorial ? p : { ...p, tutorial: true }))
@@ -149,8 +156,21 @@ function Screens() {
         onBack={menu}
       />
     )
-  if (screen.name === 'daily' && daily && progress.daily.results[today])
-    return <DailyDone pack={daily} now={now} today={today} progress={progress} onBack={menu} />
+  if (screen.name === 'daily' && daily)
+    return progress.daily.results[today] ? (
+      <DailyDone pack={daily} now={now} today={today} progress={progress} onBack={menu} />
+    ) : (
+      <DailyIntro pack={daily} today={today} progress={progress} onPlay={() => setScreen({ name: 'dailyGame', day: today })} onBack={menu} />
+    )
+  if (screen.name === 'settings')
+    return (
+      <Settings
+        progress={progress}
+        onToggle={toggle}
+        onReset={() => update((p) => ({ ...EMPTY_PROGRESS, autoMark: p.autoMark, music: p.music, sound: p.sound, tutorial: p.tutorial }))}
+        onBack={menu}
+      />
+    )
   if (screen.name === 'levels')
     return (
       <Levels
@@ -174,7 +194,7 @@ function Screens() {
         onUpdate={update}
         onNext={() => (screen.level >= total ? menu() : play(screen.level + 1, screen.from))}
         onBack={() => setScreen({ name: screen.from })}
-        backLabel={screen.from === 'levels' ? 'Niveles' : 'Menú'}
+        backLabel={screen.from === 'levels' ? 'Volver al álbum' : 'Volver al inicio'}
       />
     )
   }
@@ -189,8 +209,31 @@ function Screens() {
       onLevels={() => setScreen({ name: 'levels' })}
       onRules={() => setScreen({ name: 'rules' })}
       onMulti={() => setScreen({ name: 'multi', invite: null, run: Date.now() })}
-      onToggle={(option) => update((p) => ({ ...p, [option]: !p[option] }))}
-      onReset={() => update((p) => ({ ...EMPTY_PROGRESS, autoMark: p.autoMark, music: p.music, sound: p.sound, tutorial: p.tutorial }))}
+      onSettings={() => setScreen({ name: 'settings' })}
     />
+  )
+  }
+
+  const playing = screen.name === 'game' || screen.name === 'dailyGame'
+  return (
+    <MenuContext value={bar}>
+      {content()}
+      {open && (
+        <MenuSheet
+          progress={progress}
+          onToggle={toggle}
+          note={playing ? 'La partida está en pausa' : screen.name === 'multi' ? 'En multijugador el reloj no se para' : undefined}
+          onClose={() => setOpen(false)}
+          onHome={
+            screen.name === 'multi' || screen.name === 'tutorial'
+              ? undefined
+              : () => {
+                  setOpen(false)
+                  menu()
+                }
+          }
+        />
+      )}
+    </MenuContext>
   )
 }

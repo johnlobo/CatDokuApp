@@ -123,12 +123,20 @@ npm install
 npm run dev       # servidor de desarrollo
 npm test          # pistas (paridad con Python) y reglas de la partida
 npm run build     # dist/: app estática con service worker
-npx pwa-assets-generator   # iconos PNG a partir de public/favicon.svg
 ```
 
 - Stack: React, Vite, TypeScript, Tailwind y `vite-plugin-pwa`.
 - `base: './'`: `dist/` funciona en cualquier carpeta del servidor.
 - El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, estrellas, AUTO MARK, una partida a medias por nivel y los retos diarios.
+
+## Aspecto
+
+Morado oscuro, botones amarillos, tablero en tonos pastel y dos gatos, uno naranja y otro gris.
+
+- Colores y letras: `@theme` en `src/index.css`. Los de las regiones, los gatos y los jugadores, en `src/ui/palette.ts`.
+- Ilustraciones: `src/assets/*.webp`, recortadas de las maquetas del diseño y con fondo transparente. El día y las casillas de la semana de los calendarios los pinta la app encima (`src/ui/Week.tsx`).
+- La cara del gato (`src/ui/Cat.tsx`) y los iconos (`src/ui/Icon.tsx`) son SVG, para que se vean bien a cualquier tamaño y cambien de color con cada jugador. Los iconos de la app (`public/favicon.svg` y los PNG) llevan esa misma cara.
+- Letras: Bitter en títulos y botones, Fira Sans en el texto. Van dentro de la app; licencias en `public/licencia-fuentes.txt`.
 
 ## Despliegue
 
@@ -146,8 +154,8 @@ gh release create v1.0.0 --target main --generate-notes
 
 - `src/core/`: reglas (`game.ts`), pistas (`hint.ts`), reto diario (`daily.ts`) y tipos. Este código no depende de React.
 - `src/audio/`: la canción, los efectos y su reproducción.
-- `src/ui/`: pantallas (menú, niveles, partida, reto diario, reglas y tutorial), el tablero táctil y el gato en SVG.
+- `src/ui/`: pantallas (inicio, ajustes, álbum de niveles, partida, reto diario, multijugador, reglas y tutorial), la barra y su menú (`Shell.tsx`), el tablero táctil y el gato en SVG.
+- `src/assets/`: las ilustraciones.
 - `src/storage.ts`: el progreso.
 - `generator/`: el generador, la comprobación y los casos de prueba de las pistas.
 
-Los colores de las regiones son los del tablero del CPC (`fc_region_pens`), con los valores RGB de la paleta del Amstrad.

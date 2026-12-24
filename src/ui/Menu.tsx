@@ -1,18 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import dormido from '../assets/dormido.webp'
+import inicio from '../assets/inicio.webp'
 import { streak } from '../core/daily'
 import type { Tier } from '../core/types'
 import type { Progress } from '../storage'
-import { Cat } from './Cat'
-import { Button, Dialog, formatTime, Stars } from './common'
+import { Art, Button, Dialog, formatTime, Stars } from './common'
 import { onlineText, useHome } from './Friends'
-import { PLAYER_COLORS } from './palette'
-
-type Option = 'autoMark' | 'music' | 'sound'
-const OPTIONS: [Option, string][] = [
-  ['autoMark', 'Auto marcado'],
-  ['music', 'Música'],
-  ['sound', 'Sonidos'],
-]
+import { Icon, type IconName } from './Icon'
+import { IconButton, Shell, Switches, type Option } from './Shell'
 
 interface Props {
   progress: Progress
@@ -25,136 +20,125 @@ interface Props {
   onLevels: () => void
   onRules: () => void
   onMulti: () => void
-  onToggle: (option: Option) => void
-  onReset: () => void
+  onSettings: () => void
 }
 
-/** El escaparate del menú: dos gatos que parpadean de vez en cuando. */
-function Showcase() {
-  const [sleepy, setSleepy] = useState<0 | 1 | null>(null)
-  useEffect(() => {
-    let timer = 0
-    const schedule = () => {
-      timer = window.setTimeout(() => {
-        setSleepy(Math.random() < 0.5 ? 0 : 1)
-        window.setTimeout(() => setSleepy(null), 220)
-        schedule()
-      }, 2500 + Math.random() * 2500)
-    }
-    schedule()
-    return () => window.clearTimeout(timer)
-  }, [])
+interface RowProps {
+  icon: IconName
+  name: string
+  text: string
+  /** Hay alguien en línea. */
+  live?: boolean
+  side?: ReactNode
+  onClick: () => void
+}
+
+function Row({ icon, name, text, live, side, onClick }: RowProps) {
   return (
-    <div className="relative mx-auto w-full max-w-[250px]">
-      <div className="flex h-7 overflow-hidden rounded-t-xl">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className={`flex-1 ${i % 2 ? 'bg-white' : 'bg-[#e0262d]'}`} />
-        ))}
-      </div>
-      <div className="flex items-end justify-around rounded-b-2xl bg-[#0b5c66] px-4 pb-0 pt-5 ring-4 ring-[#7a3a12]">
-        <Cat className="w-[38%]" fur="#a7a3b5" closed={sleepy === 0} />
-        <Cat className="w-[38%]" closed={sleepy === 1} />
-      </div>
-      <div className="mx-[-8px] h-3 rounded-full bg-cpc-orange" />
-    </div>
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-4 rounded-2xl bg-panel px-4 py-2.5 text-left active:bg-panel-2">
+      <Icon name={icon} className="h-8 w-8 text-sun" />
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block font-display text-lg font-bold leading-tight">{name}</span>{' '}
+        <span className={`block truncate text-sm font-medium ${live ? 'text-[#8ff0a4]' : 'text-cream/70'}`}>{text}</span>
+      </span>
+      {side}
+    </button>
   )
 }
 
-export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onMulti, onToggle, onReset }: Props) {
-  const [confirm, setConfirm] = useState(false)
+export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onMulti, onSettings }: Props) {
   const online = onlineText(useHome().me?.friends ?? [])
   const done = progress.completed >= total
   const next = Math.min(progress.completed + 1, total)
   const tier = [...tiers].reverse().find((t) => t.firstLevel <= next) ?? tiers[0]
   const resuming = progress.resumes[next] !== undefined
-  const hasProgress = progress.completed > 0 || Object.keys(progress.resumes).length > 0 || Object.keys(progress.daily.results).length > 0 || progress.daily.resume !== null
   const stars = Object.values(progress.stars).reduce((a, b) => a + b, 0)
 
   const result = daily ? progress.daily.results[daily.today] : undefined
   const run = daily ? streak(progress.daily.results, daily.today) : 0
 
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col overflow-y-auto px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
-      <h1 className="mb-4 text-center text-5xl font-black tracking-tight text-cpc-yellow drop-shadow-[0_3px_0_#800000]">
-        CatDoku
-      </h1>
-      <Showcase />
-
-      <div className="mt-5 rounded-2xl bg-panel p-4">
-        <div className="mb-2 flex items-baseline justify-between text-sm">
-          <span className="font-bold text-white/80">{done ? 'Todos superados' : `${tier.name} · ${tier.n}×${tier.n}`}</span>
-          <span className="tabular-nums text-white/60">
-            <span className="text-cpc-yellow">★ {stars}</span> · {progress.completed} / {total}
-          </span>
+    <Shell action={<IconButton icon="gear" label="Ajustes" onClick={onSettings} />}>
+      <div className="-mx-5 flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-2">
+        <div className="relative mb-2 min-h-[150px] flex-1">
+          <Art src={inicio} className="absolute inset-0 h-full w-full" />
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-ink">
-          <div className="h-full rounded-full bg-cpc-orange" style={{ width: `${(progress.completed / total) * 100}%` }} />
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-col gap-3">
         {done ? (
-          <p className="rounded-2xl bg-panel p-4 text-center font-bold text-cpc-yellow">
-            ¡Has superado los {total} niveles!
-          </p>
+          <p className="rounded-2xl bg-panel p-4 text-center font-display text-lg font-bold text-sun">¡Has superado los {total} niveles!</p>
         ) : (
-          <Button variant="primary" onClick={onPlay}>
+          <Button variant="primary" className="shrink-0 !text-[22px]" onClick={onPlay}>
             {resuming ? `Continuar nivel ${next}` : `Jugar nivel ${next}`}
           </Button>
         )}
-        {daily && (
-          <Button className="flex items-center justify-between gap-2" onClick={onDaily}>
-            <span className="text-left leading-tight">
-              Reto diario
-              <span className="block text-xs font-semibold text-white/60">
-                {result
-                  ? `Superado en ${formatTime(result.time)}`
-                  : `${progress.daily.resume?.level === daily.today ? 'A medias' : 'Hoy'} · ${daily.n}×${daily.n}`}
+        <p className="mt-2 text-center font-bold">{done ? 'Todos superados' : `${tier.name} · ${tier.n}×${tier.n}`}</p>
+        <div className="mx-auto mb-3 mt-1.5 h-1.5 w-2/3 shrink-0 overflow-hidden rounded-full bg-panel">
+          <div className="h-full rounded-full bg-sun" style={{ width: `${(progress.completed / total) * 100}%` }} />
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <Row
+            icon="book"
+            name="Álbum de gatos"
+            text={`${progress.completed} de ${total} niveles`}
+            onClick={onLevels}
+            side={
+              <span className="flex items-center gap-1 font-bold tabular-nums text-sun">
+                <Icon name="star" className="h-4 w-4" /> {stars}
               </span>
-            </span>
-            {result ? <Stars count={result.stars} /> : run > 0 && <span className="text-sm text-cpc-yellow">Racha: {run}</span>}
-          </Button>
-        )}
-        <Button className="flex items-center justify-between gap-2" onClick={onMulti}>
-          <span className="text-left leading-tight">
-            Multijugador
-            <span className={`block text-xs font-semibold ${online ? 'text-[#6fe58a]' : 'text-white/60'}`}>{online ?? 'En directo, con tus amigos'}</span>
-          </span>
-          <span className="flex">
-            <Cat className="h-8 w-8" fur={PLAYER_COLORS[1]} />
-            <Cat className="-ml-2 h-8 w-8" fur={PLAYER_COLORS[0]} />
-          </span>
-        </Button>
-        <div className="flex gap-3">
-          <Button className="flex-1 !px-2" onClick={onLevels}>
-            Niveles
-          </Button>
-          <Button className="flex-1 !px-2" onClick={onRules}>
-            Reglas
-          </Button>
+            }
+          />
+          {daily && (
+            <Row
+              icon="calendar"
+              name="Reto diario"
+              text={result ? `Superado en ${formatTime(result.time)}` : `${progress.daily.resume?.level === daily.today ? 'A medias' : 'Hoy'} · ${daily.n}×${daily.n}`}
+              onClick={onDaily}
+              side={
+                result ? (
+                  <Stars count={result.stars} />
+                ) : (
+                  run > 0 && (
+                    <span className="flex items-center gap-1 font-bold tabular-nums" role="img" aria-label={`Racha: ${run}`}>
+                      <Icon name="flame" /> {run}
+                    </span>
+                  )
+                )
+              }
+            />
+          )}
+          <Row icon="people" name="Multijugador" text={online ?? 'Con tus amigos o contra bots'} live={online !== null} onClick={onMulti} />
+          <Row icon="help" name="Reglas" text="Cómo se juega, y el tutorial" onClick={onRules} />
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          {OPTIONS.map(([option, name]) => (
-            <Button key={option} className="!px-1 !py-2 leading-tight" onClick={() => onToggle(option)}>
-              <span className="block whitespace-nowrap text-xs font-semibold text-white/70">{name}</span>{' '}
-              <span className={progress[option] ? 'text-cpc-yellow' : 'text-white/60'}>{progress[option] ? 'Sí' : 'No'}</span>
-            </Button>
-          ))}
-        </div>
-        <button
-          type="button"
-          disabled={!hasProgress}
-          onClick={() => setConfirm(true)}
-          className="py-2 text-sm font-semibold text-white/60 disabled:opacity-40"
-        >
-          Borrar progreso
-        </button>
       </div>
+    </Shell>
+  )
+}
 
+interface SettingsProps {
+  progress: Progress
+  onToggle: (option: Option) => void
+  onReset: () => void
+  onBack: () => void
+}
+
+export function Settings({ progress, onToggle, onReset, onBack }: SettingsProps) {
+  const [confirm, setConfirm] = useState(false)
+  const { completed, resumes, daily } = progress
+  const hasProgress = completed > 0 || Object.keys(resumes).length > 0 || Object.keys(daily.results).length > 0 || daily.resume !== null
+  return (
+    <Shell title="Ajustes" back={onBack} action={<span />}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-5">
+        <Switches progress={progress} onToggle={onToggle} />
+        <Button variant="ghost" className="mt-7 shrink-0" disabled={!hasProgress} onClick={() => setConfirm(true)}>
+          Borrar progreso
+        </Button>
+        <div className="flex min-h-[140px] flex-1 items-center">
+          <Art src={dormido} />
+        </div>
+      </div>
       {confirm && (
         <Dialog title="¿Borrar todo el progreso?" tone="red">
-          <p className="mb-5 text-white/80">Se pierden los niveles superados, las estrellas, los récords, la racha del reto diario y las partidas a medias.</p>
-          <div className="flex flex-col gap-2">
+          <p className="mb-5 text-cream/85">Se pierden los niveles superados, las estrellas, los récords, la racha del reto diario y las partidas a medias.</p>
+          <div className="flex flex-col gap-3">
             <Button
               variant="danger"
               onClick={() => {
@@ -170,6 +154,6 @@ export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels,
           </div>
         </Dialog>
       )}
-    </div>
+    </Shell>
   )
 }

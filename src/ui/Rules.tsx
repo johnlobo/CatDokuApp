@@ -1,29 +1,70 @@
+import dormido from '../assets/dormido.webp'
 import type { LevelPack } from '../core/types'
 import { Cat, XMark } from './Cat'
 import { Button, formatTime, Stars } from './common'
+import { NoTouch } from './Icon'
+import { Shell } from './Shell'
+
+const cell = 'h-5 w-5 rounded-[5px]'
+
+/** Las tres filas de «Coloca un gato por…», con su dibujo. */
+function Places() {
+  const row = (on: number, count: number) => Array.from({ length: count }, (_, k) => <span key={k} className={`${cell} ${k === on ? 'bg-sun' : 'bg-cream'}`} />)
+  const items = [
+    { name: 'Fila', art: <span className="flex gap-[3px]">{row(2, 5)}</span> },
+    { name: 'Columna', art: <span className="flex flex-col gap-[3px]">{row(1, 3)}</span> },
+    {
+      name: 'Región de color',
+      art: (
+        <span className="grid grid-cols-2 gap-[3px]">
+          <span className={`${cell} bg-sun`} />
+          <span />
+          <span className={`${cell} bg-sun`} />
+          <span className={`${cell} bg-sun`} />
+        </span>
+      ),
+    },
+  ]
+  return (
+    <ul className="space-y-2.5">
+      {items.map(({ name, art }) => (
+        <li key={name} className="flex min-h-[60px] items-center rounded-2xl bg-panel px-4 py-2">
+          <span aria-hidden className="flex w-32 justify-center">
+            {art}
+          </span>
+          <span className="flex-1 pl-4 font-display text-lg font-bold">{name}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export function Rules({ pack, onTutorial, onBack }: { pack: LevelPack; onTutorial: () => void; onBack: () => void }) {
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col px-6 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
-      <h1 className="mb-4 text-center text-3xl font-black text-cpc-yellow">Reglas</h1>
-      <div className="flex-1 space-y-4 overflow-y-auto pb-4 text-[15px] leading-relaxed text-white/85">
-        <p>
-          Coloca un <b>gato</b> en cada fila, cada columna y cada región de color. Dos gatos nunca se tocan, ni siquiera en
-          diagonal.
-        </p>
-        <Button className="w-full" onClick={onTutorial}>
+    <Shell>
+      <div className="-mx-1 min-h-0 flex-1 space-y-3 overflow-y-auto px-1 pb-4 text-[15px] font-medium leading-relaxed">
+        <div className="flex items-end justify-between gap-2 pt-3">
+          <h1 className="pb-4 text-4xl font-extrabold">Reglas</h1>
+          <img src={dormido} alt="" draggable={false} className="pointer-events-none w-[52%]" />
+        </div>
+        <p className="rounded-2xl bg-sun px-5 py-3 font-display text-lg font-extrabold text-ink">Coloca un gato por…</p>
+        <Places />
+        <div className="flex items-center gap-4 py-1">
+          <NoTouch className="h-[76px] w-[76px] shrink-0" />
+          <p className="text-lg font-bold leading-snug">Los gatos no pueden tocarse, ni en diagonal.</p>
+        </div>
+        <Button variant="primary" className="w-full" onClick={onTutorial}>
           Ver el tutorial
         </Button>
+        <h2 className="pt-3 text-xl font-extrabold">Cómo se juega</h2>
         <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
-          <XMark color="#fff" className="h-9 w-9 shrink-0" />
+          <XMark color="#fef1de" className="h-9 w-11 shrink-0" />
           <p>
             <b>Toca</b> una casilla para poner o quitar una X, o <b>desliza</b> el dedo para marcar varias (si empiezas sobre una X, las borra). Son tus notas y nunca se comprueban.
           </p>
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-panel p-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/85">
-            <Cat className="h-9 w-9" />
-          </span>
+          <Cat className="h-9 w-11 shrink-0" />
           <p>
             <b>Toca dos veces</b> o <b>mantén pulsado</b> para poner un gato. Un gato no se quita.
           </p>
@@ -36,7 +77,7 @@ export function Rules({ pack, onTutorial, onBack }: { pack: LevelPack; onTutoria
           tercera {pack.hintCostSeconds * 3} s… Pedirla otra vez lleva a la casilla o pone la X, sin coste.
         </p>
         <p>
-          <b>Auto marcado</b> (en el menú) tacha la fila, la columna, la región y las vecinas de cada gato que pones.
+          <b>Auto marcado</b> (en los ajustes) tacha la fila, la columna, la región y las vecinas de cada gato que pones.
         </p>
         <p>
           <b>Deshacer</b> quita tus últimas X. No deshace gatos ni las X que pone el juego.
@@ -59,22 +100,22 @@ export function Rules({ pack, onTutorial, onBack }: { pack: LevelPack; onTutoria
           El <b>reto diario</b> es un tablero nuevo cada día, el mismo para todos, más difícil según avanza la semana. Si
           pierdes puedes repetirlo ese día, pero ya solo da una estrella. Supéralo cada día para mantener la racha.
         </p>
-        <p>Los niveles se desbloquean al superar el anterior. Cada tramo tiene su límite de tiempo:</p>
+        <p>Los niveles del álbum se desbloquean al superar el anterior. Cada tramo tiene su límite de tiempo:</p>
         <ul className="space-y-1 rounded-2xl bg-panel p-3 text-sm">
           {pack.tiers.map((t) => (
             <li key={t.tier} className="flex justify-between gap-2">
               <span>
                 Niveles {t.firstLevel}–{t.firstLevel + t.count - 1} · {t.name} {t.n}×{t.n}
               </span>
-              <span className="tabular-nums text-cpc-yellow">{formatTime(t.timeLimit)}</span>
+              <span className="tabular-nums text-sun">{formatTime(t.timeLimit)}</span>
             </li>
           ))}
         </ul>
-        <p className="text-white/60">Todos los niveles tienen una única solución y se resuelven sin adivinar.</p>
+        <p className="text-cream/75">Todos los niveles tienen una única solución y se resuelven sin adivinar.</p>
       </div>
-      <Button variant="primary" onClick={onBack}>
+      <Button variant="ghost" onClick={onBack}>
         Volver
       </Button>
-    </div>
+    </Shell>
   )
 }

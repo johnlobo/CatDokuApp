@@ -4,7 +4,8 @@ import { RULES } from '../net/catdoku'
 import { home, type HomeState } from '../net/home'
 import { LINK_LENGTH, parseCode, type FriendView } from '../net/protocol'
 import { Cat } from './Cat'
-import { Button, Dialog, formatTime } from './common'
+import { Button, Dialog, formatTime, Switch } from './common'
+import { Icon } from './Icon'
 import { describe, MODE_TEXT } from './modes'
 
 export function useHome(): HomeState {
@@ -19,7 +20,7 @@ export function onlineText(friends: FriendView[]): string | null {
 }
 
 const STATE = { on: 'en línea', busy: 'en una partida', off: 'desconectado' }
-const DOT = { on: 'bg-[#3ecf5e]', busy: 'bg-cpc-orange', off: 'bg-white/25' }
+const DOT = { on: 'bg-[#3ecf5e]', busy: 'bg-sun', off: 'bg-cream/25' }
 
 export function Friend({ friend, children }: { friend: FriendView; children?: ReactNode }) {
   return (
@@ -27,7 +28,7 @@ export function Friend({ friend, children }: { friend: FriendView; children?: Re
       <span className={`h-3 w-3 shrink-0 rounded-full ${DOT[friend.state]}`} />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-lg font-bold">{friend.nick}</span>
-        <span className="text-sm text-white/60">
+        <span className="text-sm text-cream/75">
           {STATE[friend.state]} · <Versus friend={friend} />
         </span>
       </span>
@@ -39,7 +40,7 @@ export function Friend({ friend, children }: { friend: FriendView; children?: Re
 /** Tus victorias y las suyas. */
 export function Versus({ friend }: { friend: FriendView }) {
   return (
-    <span className="whitespace-nowrap font-bold tabular-nums text-cpc-yellow" aria-label={`tú ${friend.won}, ${friend.nick} ${friend.lost}`}>
+    <span className="whitespace-nowrap font-bold tabular-nums text-sun" aria-label={`tú ${friend.won}, ${friend.nick} ${friend.lost}`}>
       {friend.won} – {friend.lost}
     </span>
   )
@@ -57,12 +58,12 @@ export function InviteBanner() {
   if (!invite) return null
   return (
     <div role="alert" className="fixed inset-x-0 top-0 z-30 p-3 pt-[max(12px,env(safe-area-inset-top))]">
-      <div className="fade-up mx-auto max-w-md rounded-2xl bg-panel-2 p-3 shadow-2xl ring-2 ring-cpc-yellow">
+      <div className="fade-up mx-auto max-w-md rounded-2xl bg-panel-2 p-3 shadow-2xl ring-2 ring-sun">
         <div className="flex items-center gap-3">
-          <Cat className="h-10 w-10 shrink-0" />
+          <Cat className="h-10 w-12 shrink-0" />
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate font-extrabold">{invite.nick} te invita a jugar</div>
-            <div className="text-sm text-white/70">{describe(invite.options)}</div>
+            <div className="text-sm text-cream/70">{describe(invite.options)}</div>
           </div>
         </div>
         <div className="mt-3 flex gap-2">
@@ -91,8 +92,8 @@ const percent = (part: number, whole: number) => (whole ? `${Math.round((part / 
 function Figure({ name, value }: { name: string; value: ReactNode }) {
   return (
     <div className="rounded-2xl bg-panel px-2 py-3 text-center">
-      <div className="text-2xl font-black tabular-nums text-cpc-yellow">{value}</div>
-      <div className="text-xs font-semibold leading-tight text-white/65">{name}</div>
+      <div className="font-display text-2xl font-extrabold tabular-nums text-sun">{value}</div>
+      <div className="text-xs font-medium leading-tight text-cream/75">{name}</div>
     </div>
   )
 }
@@ -100,7 +101,7 @@ function Figure({ name, value }: { name: string; value: ReactNode }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-1.5 text-sm font-bold text-white/70">{title}</h2>
+      <h2 className="mb-1.5 text-sm font-bold text-cream/70">{title}</h2>
       {children}
     </section>
   )
@@ -113,7 +114,7 @@ export function StatsPage() {
   return (
     <>
       {!stats?.played ? (
-        <p className="rounded-2xl bg-panel p-4 text-center text-white/75">
+        <p className="rounded-2xl bg-panel p-4 text-center text-cream/75">
           {me || online ? 'Aquí saldrán tus partidas en cuanto termines la primera.' : 'Aquí saldrán tus partidas multijugador. Hace falta conexión para verlas.'}
         </p>
       ) : (
@@ -134,7 +135,7 @@ export function StatsPage() {
               {stats.modes.map((m) => (
                 <li key={m.mode} className="flex justify-between rounded-2xl bg-panel px-4 py-2.5 font-bold">
                   {MODE_TEXT[m.mode as keyof typeof MODE_TEXT]?.name ?? m.mode}
-                  <span className="font-semibold tabular-nums text-white/70">
+                  <span className="font-medium tabular-nums text-cream/70">
                     {m.won} de {m.played} ganadas
                   </span>
                 </li>
@@ -164,9 +165,9 @@ export function StatsPage() {
                   disabled={!online}
                   aria-label={`Quitar a ${f.nick}`}
                   onClick={() => setRemoving(f)}
-                  className="h-10 w-10 rounded-xl text-xl text-white/50 active:bg-white/5"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-cream/75 active:bg-cream/5"
                 >
-                  ×
+                  <Icon name="close" className="h-5 w-5" />
                 </button>
               </Friend>
             ))}
@@ -175,26 +176,17 @@ export function StatsPage() {
       )}
 
       <Section title="Privacidad">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={hidden}
-          onClick={() => home.setHidden(!hidden)}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-panel px-4 py-3 text-left"
-        >
-          <span className="leading-tight">
-            <span className="block font-bold">Aparecer desconectado</span>
-            <span className="text-sm text-white/60">Nadie te ve en línea ni puede invitarte.</span>
-          </span>
-          <span className={`font-bold ${hidden ? 'text-cpc-yellow' : 'text-white/60'}`}>{hidden ? 'Sí' : 'No'}</span>
-        </button>
+        <Switch on={hidden} onChange={() => home.setHidden(!hidden)}>
+          Aparecer desconectado
+          <span className="block font-sans text-sm font-medium text-cream/75">Nadie te ve en línea ni puede invitarte.</span>
+        </Switch>
       </Section>
       <Transfer />
       {me?.pid && <Wipe online={online} />}
 
       {removing && (
         <Dialog title={`¿Quitar a ${removing.nick}?`} tone="red">
-          <p className="mb-5 text-white/80">Dejáis de veros en la lista los dos. Si volvéis a jugar juntos, vuelve a salir.</p>
+          <p className="mb-5 text-cream/80">Dejáis de veros en la lista los dos. Si volvéis a jugar juntos, vuelve a salir.</p>
           <div className="flex flex-col gap-2">
             <Button
               variant="danger"
@@ -234,10 +226,10 @@ function Transfer() {
         {me?.pid &&
           (link && left > 0 ? (
             <div className="text-center">
-              <div className="select-text text-3xl font-black tracking-[0.12em] text-cpc-yellow">
+              <div className="select-text text-3xl font-black tracking-[0.12em] text-sun">
                 {link.code.slice(0, 4)} {link.code.slice(4)}
               </div>
-              <p className="mt-1 text-sm leading-snug text-white/70">
+              <p className="mt-1 text-sm leading-snug text-cream/70">
                 Escríbelo en el otro móvil. Vale una vez, durante {formatTime(left)}. No se lo des a nadie: quien lo use jugará como tú.
               </p>
             </div>
@@ -255,7 +247,7 @@ function Transfer() {
         >
           <input
             aria-label="Código del otro móvil"
-            className="min-w-0 flex-1 rounded-xl bg-ink px-3 py-2 text-center text-lg font-bold uppercase tracking-widest outline-none ring-1 ring-white/20 placeholder:text-sm placeholder:font-semibold placeholder:normal-case placeholder:tracking-normal placeholder:text-white/45 focus:ring-2 focus:ring-cpc-yellow"
+            className="min-w-0 flex-1 rounded-xl bg-[#2a0527] px-3 py-2 text-center text-lg font-bold uppercase tracking-widest outline-none ring-1 ring-cream/20 placeholder:text-sm placeholder:font-medium placeholder:normal-case placeholder:tracking-normal placeholder:text-cream/55 focus:ring-2 focus:ring-sun"
             value={code}
             maxLength={LINK_LENGTH + 2}
             placeholder="Código del otro móvil"
@@ -268,8 +260,8 @@ function Transfer() {
             Usar
           </Button>
         </form>
-        {claim === 'ok' && <p role="status" className="text-center text-sm font-bold text-[#3ecf5e]">Hecho: ya eres el mismo jugador en los dos.</p>}
-        {claim === 'bad' && <p role="alert" className="text-center text-sm font-bold text-[#ff8a8d]">Ese código no vale o ha caducado.</p>}
+        {claim === 'ok' && <p role="status" className="text-center text-sm font-bold text-[#8ff0a4]">Hecho: ya eres el mismo jugador en los dos.</p>}
+        {claim === 'bad' && <p role="alert" className="text-center text-sm font-bold text-alert">Ese código no vale o ha caducado.</p>}
       </div>
     </Section>
   )
@@ -279,20 +271,20 @@ function Wipe({ online }: { online: boolean }) {
   const [confirm, setConfirm] = useState(false)
   return (
     <>
-      <p className="text-center text-xs leading-relaxed text-white/55">
+      <p className="text-center text-xs leading-relaxed text-cream/70">
         El servidor guarda tu apodo y tus resultados. Se borran solos si no juegas en un año.
       </p>
       <button
         type="button"
         disabled={!online}
         onClick={() => setConfirm(true)}
-        className="w-full py-2 text-sm font-semibold text-white/60 disabled:opacity-40"
+        className="w-full py-2 text-sm font-medium text-cream/75 disabled:opacity-40"
       >
         Borrar mis datos del multijugador
       </button>
       {confirm && (
         <Dialog title="¿Borrar tus datos?" tone="red">
-          <p className="mb-5 text-white/80">Se borran del servidor tu apodo, tus resultados y tus compañeros. No se puede deshacer. En las copias de seguridad siguen hasta 7 días más.</p>
+          <p className="mb-5 text-cream/80">Se borran del servidor tu apodo, tus resultados y tus compañeros. No se puede deshacer. En las copias de seguridad siguen hasta 7 días más.</p>
           <div className="flex flex-col gap-2">
             <Button
               variant="danger"

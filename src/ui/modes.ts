@@ -19,8 +19,8 @@ export const BOTS = [
 
 /** Los equipos, por su número. */
 export const TEAMS = [
-  { name: 'Sol', color: '#ffb000' },
-  { name: 'Luna', color: '#7aa7ff' },
+  { name: 'Sol', color: '#fed63b' },
+  { name: 'Luna', color: '#9cc6ff' },
 ]
 
 export function describe({ mode, n, wins }: Options): string {

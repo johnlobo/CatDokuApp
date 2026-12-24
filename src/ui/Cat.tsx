@@ -1,51 +1,40 @@
-/** El gato de CatDoku en vectorial: cabeza con orejas, ojos abiertos o cerrados. */
+import { FUR } from './palette'
+
 interface Props {
-  /** Color del pelo (por defecto, el naranja del CPC). */
+  /** Color del pelo (por defecto, naranja). */
   fur?: string
-  /** Color del interior de las orejas, la nariz y el contorno. */
-  accent?: string
+  /** Ojos dormidos, en vez de sonrientes. */
   closed?: boolean
   className?: string
-  title?: string
 }
 
-export function Cat({ fur = '#ff8000', accent = '#ff80a0', closed = false, className, title }: Props) {
-  const line = '#2a1405'
+const LINE = '#3b0937'
+const HEAD =
+  'M10 36 C10 24 12 12 15 6.5 C17 3 20 3 23 5.5 C28 9.5 32 14 35 18.5 C45 16 55 16 65 18.5 C68 14 72 9.5 77 5.5 C80 3 83 3 85 6.5 C88 12 90 24 90 36 C94 43 95.5 51 94 57 C91 73 71 81 50 81 C29 81 9 73 6 57 C4.5 51 6 43 10 36 Z'
+
+/** La cara del gato, en vectorial: vale para cualquier tamaño y color de pelo. */
+export function Cat({ fur = FUR.orange, closed = false, className }: Props) {
   return (
-    <svg viewBox="0 0 32 32" className={className} role={title ? 'img' : undefined} aria-hidden={title ? undefined : true}>
-      {title && <title>{title}</title>}
+    <svg viewBox="-5 0 110 85" className={className} aria-hidden>
+      <path d="M-1 52 L12 54 M1 66 L12 62.5 M101 52 L88 54 M99 66 L88 62.5" stroke={LINE} strokeWidth="4.5" strokeLinecap="round" />
+      <path d={HEAD} fill={fur} />
+      <path d="M39.5 19 L41.5 28 M50 18 L50 30 M60.5 19 L58.5 28" stroke={LINE} strokeOpacity="0.24" strokeWidth="5.5" strokeLinecap="round" />
+      <path d="M16.5 30 C15.5 22 16.5 14 19 11 C24 14 28 18 31 22.5 C25 24 20 27 16.5 30 Z M83.5 30 C84.5 22 83.5 14 81 11 C76 14 72 18 69 22.5 C75 24 80 27 83.5 30 Z" fill="#fdab98" />
       <path
-        d="M6.2 13.5 L7.2 3.6 L13.2 8.6 Q16 7.9 18.8 8.6 L24.8 3.6 L25.8 13.5 Q28.4 17.6 26.4 22.4 Q23.4 28.6 16 28.6 Q8.6 28.6 5.6 22.4 Q3.6 17.6 6.2 13.5 Z"
-        fill={fur}
-        stroke={line}
-        strokeWidth="1.6"
-        strokeLinejoin="round"
+        d="M50 32 C47 41 43 48 35 52 C30 55 29 56 26 60 C19 62 13 65 10 68 C19 77 35 80 50 80 C65 80 81 77 90 68 C87 65 81 62 74 60 C71 56 70 55 65 52 C57 48 53 41 50 32 Z"
+        fill="#fee9cb"
       />
-      <path d="M8.6 7.4 L9.1 12 L11.6 9.6 Z" fill={accent} />
-      <path d="M23.4 7.4 L22.9 12 L20.4 9.6 Z" fill={accent} />
-      <ellipse cx="16" cy="23.2" rx="5.4" ry="3.8" fill="#fff4e6" opacity="0.9" />
-      {closed ? (
-        <g stroke={line} strokeWidth="1.6" strokeLinecap="round" fill="none">
-          <path d="M9.8 17.6 Q11.6 19.2 13.4 17.6" />
-          <path d="M18.6 17.6 Q20.4 19.2 22.2 17.6" />
-        </g>
-      ) : (
-        <g>
-          <ellipse cx="11.6" cy="17.4" rx="1.9" ry="2.4" fill={line} />
-          <ellipse cx="20.4" cy="17.4" rx="1.9" ry="2.4" fill={line} />
-          <circle cx="12.2" cy="16.6" r="0.7" fill="#fff" />
-          <circle cx="21" cy="16.6" r="0.7" fill="#fff" />
-        </g>
-      )}
-      <path d="M14.6 21.2 L17.4 21.2 L16 22.8 Z" fill={accent} stroke={line} strokeWidth="0.6" strokeLinejoin="round" />
-      <g stroke={line} strokeWidth="0.9" strokeLinecap="round" fill="none">
-        <path d="M16 22.8 Q14.8 24.6 13.4 24" />
-        <path d="M16 22.8 Q17.2 24.6 18.6 24" />
-        <path d="M3.4 20.2 L9 21.2" />
-        <path d="M3.8 23.6 L9 22.6" />
-        <path d="M28.6 20.2 L23 21.2" />
-        <path d="M28.2 23.6 L23 22.6" />
-      </g>
+      <path d={HEAD} fill="none" stroke={LINE} strokeWidth="4.5" strokeLinejoin="round" />
+      <path
+        d={closed ? 'M24 44 C28 51.5 36 51.5 40 44 M60 44 C64 51.5 72 51.5 76 44' : 'M24 48.5 C27 41 36 40.5 40 47.5 M60 47.5 C64 40.5 73 41 76 48.5'}
+        fill="none"
+        stroke="#21071f"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <path d="M50 56 C50 63.5 41 64.5 39 59 M50 56 C50 63.5 59 64.5 61 59" fill="none" stroke="#b05560" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M45 50 Q50 47.5 55 50 Q54.5 55 50 57 Q45.5 55 45 50 Z" fill="#ec6f75" />
+      <path d="M8 54 L23 55.5 M9 63.5 L23 60.5 M92 54 L77 55.5 M91 63.5 L77 60.5" stroke="#fff6e8" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   )
 }
@@ -53,7 +42,7 @@ export function Cat({ fur = '#ff8000', accent = '#ff80a0', closed = false, class
 export function XMark({ color, className }: { color: string; className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <path d="M9 9 L23 23 M23 9 L9 23" stroke={color} strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M8.5 8.5 L23.5 23.5 M23.5 8.5 L8.5 23.5" stroke={color} strokeWidth="4.6" strokeLinecap="round" />
     </svg>
   )
 }

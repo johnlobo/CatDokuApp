@@ -3,7 +3,7 @@ import type { GameState } from '../core/game'
 import { CAT, EMPTY, X } from '../core/types'
 import type React from 'react'
 import { Cat, XMark } from './Cat'
-import { inkOn, REGION_COLORS } from './palette'
+import { FUR, INK, REGION_COLORS } from './palette'
 
 interface Props {
   game: GameState
@@ -27,7 +27,7 @@ interface Props {
 
 const LONG_PRESS_MS = 380
 const DOUBLE_TAP_MS = 320
-const LOCKED_COLOR = '#77747f'
+const LOCKED_COLOR = '#8a7a88'
 
 interface Press {
   cell: number
@@ -151,12 +151,12 @@ export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed
   }
 
   const catOrder = marks.flatMap((m, i) => (m === CAT ? [i] : []))
-  const edge = '2.5px solid #12101c'
-  const inner = '1px solid rgba(18, 16, 28, 0.22)'
+  const edge = `2.5px solid ${INK}`
+  const inner = '1px solid rgba(59, 9, 55, 0.3)'
 
   return (
     <div
-      className="grid aspect-square w-full overflow-hidden rounded-xl bg-ink ring-4 ring-cpc-orange/80"
+      className="grid aspect-square w-full overflow-hidden rounded-2xl border-[3px] border-ink bg-ink ring-[3px] ring-line"
       ref={boardRef}
       style={{ gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, touchAction: 'none' }}
       onPointerDown={down}
@@ -172,7 +172,6 @@ export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed
         const c = i % n
         const region = grid[i]
         const color = locked ? LOCKED_COLOR : REGION_COLORS[region % REGION_COLORS.length]
-        const ink = inkOn(color)
         const border = (rr: number, cc: number) =>
           rr < 0 || rr >= n || cc < 0 || cc >= n ? 'none' : !locked && grid[rr * n + cc] !== region ? edge : inner
         const waveIndex = catOrder.indexOf(i)
@@ -194,22 +193,21 @@ export function Board({ game, onTap, onCat, onPaint, wave, clash, owners, missed
           >
             {mark === CAT && (
               <span
-                className={`flex h-[86%] w-[86%] items-center justify-center rounded-full shadow-sm ${clash?.includes(i) ? 'shake bg-[#ff2020] ring-2 ring-white' : owner?.rival ? 'bg-[#8b8798]' : 'bg-white/85'} ${popped === i ? 'cat-pop' : ''} ${wave ? 'cat-jump' : ''}`}
+                className={`flex h-[90%] w-[90%] items-center justify-center rounded-[28%] ${clash?.includes(i) ? 'shake bg-[#e0303c] ring-2 ring-white' : owner?.rival ? 'bg-ink/75' : ''} ${popped === i ? 'cat-pop' : ''} ${wave ? 'cat-jump' : ''}`}
                 style={{
                   animationDelay: wave ? `${waveIndex * 90}ms` : undefined,
-                  boxShadow: owner?.rival ? `0 0 0 2px ${owner.fur}` : undefined,
+                  boxShadow: owner?.rival ? `inset 0 0 0 2.5px ${owner.fur}` : undefined,
                 }}
               >
                 <Cat
-                  className="h-[92%] w-[92%]"
+                  className={owner?.rival || clash?.includes(i) ? 'h-[78%] w-[78%]' : 'h-full w-full'}
                   closed={sleepy === i}
-                  fur={owner?.rival ? '#c9c6d3' : owner?.fur}
-                  accent={owner?.rival ? '#8b8798' : undefined}
+                  fur={owner?.rival ? '#b9b0b8' : (owner?.fur ?? (region % 2 ? FUR.grey : FUR.orange))}
                 />
               </span>
             )}
-            {mark !== CAT && missed?.includes(i) && <Cat className="h-[78%] w-[78%] opacity-60" fur="#ffffff" closed />}
-            {mark === X && !missed?.includes(i) && <XMark color={game.wrong === i ? '#ff2020' : ink} className="h-[62%] w-[62%]" />}
+            {mark !== CAT && missed?.includes(i) && <Cat className="h-[78%] w-[78%] opacity-60" fur="#fff6e8" closed />}
+            {mark === X && !missed?.includes(i) && <XMark color={game.wrong === i ? '#e0182a' : INK} className="h-[62%] w-[62%]" />}
           </button>
         )
       })}
