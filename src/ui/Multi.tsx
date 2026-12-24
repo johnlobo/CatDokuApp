@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useMusic } from '../audio/player'
-import { LIVES, MODES, RULES, WINS, type Options, type Wrong } from '../net/catdoku'
+import { BOT_LEVELS, LIVES, MODES, RULES, WINS, type Options, type Wrong } from '../net/catdoku'
 import { Connection, type Problem, type Snapshot } from '../net/connection'
 import { cleanNick, CODE_LENGTH, NICK_MAX, parseCode, type FriendView, type PlayerView } from '../net/protocol'
 import { home, serverUrl } from '../net/home'
@@ -8,7 +8,7 @@ import { loadSaved, openSeat, save } from '../net/saved'
 import { Cat } from './Cat'
 import { Button, ShareButton } from './common'
 import { Friend, StatsPage, useHome } from './Friends'
-import { describe, MODE_TEXT, playersText, TEAMS, withMode } from './modes'
+import { BOTS, describe, MODE_TEXT, playersText, TEAMS, withMode } from './modes'
 import { MultiGame, Offline } from './MultiGame'
 import { PLAYER_COLORS } from './palette'
 
@@ -116,7 +116,8 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
   const [nick, setNick] = useState(saved.nick)
   const [options, setOptions] = useState(saved.options)
   const [code, setCode] = useState(invite ?? '')
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<'room' | 'bots' | null>(null)
+  const [bots, setBots] = useState(saved.bots)
   const [stats, setStats] = useState(false)
   const { me } = useHome()
   const friends = me?.friends ?? []
@@ -126,8 +127,16 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
   const wanted = parseCode(code)
 
   const enter = (go: () => void) => {
-    save({ nick: name, options })
+    save({ nick: name, options, bots })
     go()
+  }
+
+  // Solo hay bots en algunos modos, y en cada uno caben los que caben
+  const { min, max } = RULES[options.mode]
+  const rivals = Math.min(max - 1, Math.max(min - 1, bots.count))
+  const create = (kind: 'room' | 'bots') => {
+    if (kind === 'bots' && !RULES[options.mode].bots) setOptions(withMode(options, 'race'))
+    setCreating(kind)
   }
 
   if (stats)
@@ -146,11 +155,22 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
 
   return (
     <Page
-      title="Multijugador"
+      title={creating === 'bots' ? 'Contra bots' : 'Multijugador'}
       footer={
-        <Button variant="ghost" onClick={creating ? () => (setCreating(false), onGuest(null)) : onBack}>
-          {creating ? 'Atrás' : 'Menú'}
-        </Button>
+        <>
+          {creating === 'bots' && (
+            <Button
+              variant="primary"
+              disabled={!name || busy}
+              onClick={() => enter(() => connection.create(name, options, home.key(), new Array<number>(rivals).fill(bots.level)))}
+            >
+              {busy ? 'Conectando…' : 'Jugar'}
+            </Button>
+          )}
+          <Button variant="ghost" onClick={creating ? () => (setCreating(null), onGuest(null)) : onBack}>
+            {creating ? 'Atrás' : 'Menú'}
+          </Button>
+        </>
       }
     >
       {state.problem && (
@@ -171,7 +191,32 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
         />
       </label>
 
-      {creating ? (
+      {creating === 'bots' ? (
+        <>
+          <OptionsForm options={options} players={1} bots onChange={setOptions} />
+          <div>
+            <div className="mb-1.5 text-sm font-bold text-white/70">Nivel de los bots</div>
+            <div className="grid grid-cols-2 gap-2">
+              {BOTS.map(({ name }, level) => (
+                <Choice key={name} on={bots.level === level} onClick={() => setBots({ ...bots, level })}>
+                  {name}
+                </Choice>
+              ))}
+            </div>
+            <p className="mt-2 px-1 text-center text-sm leading-snug text-white/75">{BOTS[bots.level].text}</p>
+          </div>
+          <div>
+            <div className="mb-1.5 text-sm font-bold text-white/70">Cuántos bots</div>
+            <div className="flex gap-1.5">
+              {Array.from({ length: max - min + 1 }, (_, k) => min - 1 + k).map((count) => (
+                <Choice key={count} on={rivals === count} onClick={() => setBots({ ...bots, count })}>
+                  {count}
+                </Choice>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : creating ? (
         <>
           <OptionsForm options={options} players={1} onChange={setOptions} />
           <Button
@@ -218,8 +263,11 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
               {busy ? 'Conectando…' : 'Entrar en la sala'}
             </Button>
           </form>
-          <Button className="w-full" variant={wanted ? 'secondary' : 'primary'} disabled={!name || busy} onClick={() => setCreating(true)}>
+          <Button className="w-full" variant={wanted ? 'secondary' : 'primary'} disabled={!name || busy} onClick={() => create('room')}>
             Crear una sala
+          </Button>
+          <Button className="w-full" disabled={!name || busy} onClick={() => create('bots')}>
+            Jugar contra bots
           </Button>
           {here.length > 0 && (
             <section>
@@ -233,7 +281,7 @@ function Entrance({ guest, onGuest, state, connection, invite, onBack }: Entranc
                         disabled={!name || busy}
                         onClick={() => {
                           onGuest(f)
-                          setCreating(true)
+                          create('room')
                         }}
                       >
                         Invitar
@@ -268,12 +316,20 @@ function Choice({ on, disabled, onClick, children }: { on: boolean; disabled?: b
   )
 }
 
-function OptionsForm({ options, players, onChange }: { options: Options; players: number; onChange: (options: Options) => void }) {
+interface OptionsFormProps {
+  options: Options
+  players: number
+  /** Solo los modos en los que pueden jugar bots. */
+  bots?: boolean
+  onChange: (options: Options) => void
+}
+
+function OptionsForm({ options, players, bots = false, onChange }: OptionsFormProps) {
   return (
     <div className="space-y-3">
       <div>
         <div className="grid grid-cols-2 gap-2">
-          {MODES.map((mode) => (
+          {MODES.filter((mode) => !bots || RULES[mode].bots).map((mode) => (
             <Choice key={mode} on={options.mode === mode} disabled={players > RULES[mode].max} onClick={() => onChange(withMode(options, mode))}>
               <span className="block leading-tight">{MODE_TEXT[mode].name}</span>
               <span className="text-xs font-semibold text-white/60">{playersText(mode)} jugadores</span>
@@ -319,6 +375,9 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
   const { mode } = room.options
   const here = room.players.filter((p) => p.online).length
   const missing = RULES[mode].min - here
+  const humans = room.players.filter((p) => p.bot === null).length
+  const addable = mine && RULES[mode].bots && room.players.length < RULES[mode].max
+  const [level, setLevel] = useState(() => loadSaved().bots.level)
   const waiting = missing > 1 ? `Faltan ${missing} jugadores` : missing === 1 ? 'Falta un jugador' : 'Tenéis que ser dos contra dos'
   const link = `${location.origin}${location.pathname}#sala=${room.code}`
   const online = state.status === 'online'
@@ -368,11 +427,48 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
           <li key={p.id} className={`flex items-center gap-3 rounded-2xl bg-panel px-3 py-2 ${p.online ? '' : 'opacity-50'}`}>
             <Cat className="h-10 w-10" fur={PLAYER_COLORS[p.color]} closed={!p.online} />
             <span className="min-w-0 flex-1 truncate text-lg font-bold">{p.nick}</span>
-            <span className="text-sm text-white/60">{label(p, state.you, room.host)}</span>
+            {p.bot === null ? (
+              <span className="text-sm text-white/60">{label(p, state.you, room.host)}</span>
+            ) : mine ? (
+              <>
+                <button
+                  type="button"
+                  disabled={!online}
+                  aria-label={`${p.nick}: nivel ${BOTS[p.bot].name}. Cambiar`}
+                  onClick={() => {
+                    const next = (p.bot! + 1) % BOT_LEVELS
+                    setLevel(next)
+                    connection.send({ t: 'bot', id: p.id, level: next })
+                  }}
+                  className="rounded-xl bg-panel-2 px-3 py-2 text-sm font-bold"
+                >
+                  🤖 {BOTS[p.bot].name} ⇄
+                </button>
+                <button
+                  type="button"
+                  disabled={!online}
+                  aria-label={`Quitar a ${p.nick}`}
+                  onClick={() => connection.send({ t: 'bot', id: p.id, level: null })}
+                  className="h-10 w-10 rounded-xl text-lg font-bold text-white/60"
+                >
+                  ✕
+                </button>
+              </>
+            ) : (
+              <span className="text-sm text-white/60">🤖 {BOTS[p.bot].name}</span>
+            )}
             {p.team !== null && <TeamTag team={p.team} onChange={p.id === state.you && online ? () => connection.send({ t: 'team' }) : undefined} />}
           </li>
         ))}
       </ul>
+      {addable && (
+        <Button className="w-full !py-2.5 !text-base" disabled={!online} onClick={() => connection.send({ t: 'bot', level })}>
+          🤖 Añadir un bot
+        </Button>
+      )}
+      {humans < room.players.length && (
+        <p className="text-center text-sm text-white/60">Con bots, la partida no cuenta para las estadísticas.</p>
+      )}
       {callable.length > 0 && (
         <ul className="space-y-2">
           {callable.map((f) => (
@@ -387,7 +483,7 @@ function Lobby({ guest, state, connection, onLeave }: { guest: FriendView | null
       {mine && editing ? (
         <OptionsForm
           options={room.options}
-          players={room.players.length}
+          players={humans}
           onChange={(options) => {
             save({ options })
             connection.send({ t: 'options', options })

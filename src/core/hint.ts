@@ -17,9 +17,10 @@
  *
  * Las X son notas del jugador: una X en una casilla de la solución se trata
  * como si no estuviera.
+ *
+ * LoboPlay lleva una copia de este fichero para sus bots: aquí no se importa nada.
+ * Las marcas son 0 vacía, 1 gato, 2 X.
  */
-import type { Mark } from './types'
-
 export const NONE = 0
 export const ERR = 1
 export const RULED = 2
@@ -199,7 +200,7 @@ export function hint(n: number, grid: readonly number[], cats: readonly [number,
  * Juega una pista como un jugador que la ha entendido: RULED y FIT ponen sus X,
  * ONE pone el gato y TRIAL pone la X en la casilla probada. Cambia marks.
  */
-export function applyHint(n: number, grid: readonly number[], marks: Mark[], h: Hint): void {
+export function applyHint(n: number, grid: readonly number[], marks: number[], h: Hint): void {
   if (h.kind === RULED) {
     for (const i of h.blink) marks[i] = 2
   } else if (h.kind === ONE) {
