@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { APK_URL, currentApp } from '../android'
+import { APK_URL, currentApp, hideOffer, offerHidden } from '../android'
 import dormido from '../assets/dormido.webp'
 import inicio from '../assets/inicio.webp'
 import { streak } from '../core/daily'
 import type { LevelPack } from '../core/types'
 import { labelOf, solved, totalStars, worldOf } from '../core/worlds'
 import type { Progress } from '../storage'
-import { Art, Button, Dialog, formatTime, Stars } from './common'
+import { Art, Button, Dialog, formatTime, ShareButton, Stars } from './common'
 import { onlineText, useHome } from './Friends'
 import { Icon, type IconName } from './Icon'
 import { IconButton, Shell, Switches, type Option } from './Shell'
@@ -49,6 +49,30 @@ function Row({ icon, name, text, live, side, onClick }: RowProps) {
   )
 }
 
+/** En la app, que hay versión nueva; en la web desde Android, que existe la app (se puede ocultar). */
+function AppNotice({ onOpen }: { onOpen: () => void }) {
+  const [hidden, setHidden] = useState(offerHidden)
+  const state = currentApp()
+  if (state === 'old') return <Row icon="gear" name="Hay una versión nueva" text="Toca para actualizar la app" live onClick={onOpen} />
+  if (state !== 'web' || hidden) return null
+  return (
+    <div className="relative">
+      <Row icon="cat" name="App para Android" text="Descárgala en tu móvil" onClick={onOpen} />
+      <button
+        type="button"
+        aria-label="Ocultar"
+        onClick={() => {
+          hideOffer()
+          setHidden(true)
+        }}
+        className="absolute inset-y-0 right-0 flex w-14 items-center justify-center text-cream/60"
+      >
+        <Icon name="close" className="h-5 w-5" />
+      </button>
+    </div>
+  )
+}
+
 export function Menu({ progress, pack, next, daily, onDaily, onPlay, onLevels, onRules, onMulti, onSettings }: Props) {
   const online = onlineText(useHome().me?.friends ?? [])
   const ids = pack.worlds.flatMap((w) => w.levels)
@@ -79,7 +103,7 @@ export function Menu({ progress, pack, next, daily, onDaily, onPlay, onLevels, o
           <div className="h-full rounded-full bg-sun" style={{ width: `${(count / total) * 100}%` }} />
         </div>
         <div className="flex flex-col gap-2.5">
-          {currentApp() === 'old' && <Row icon="gear" name="Hay una app nueva" text="Toca para ver cómo instalarla" live onClick={onSettings} />}
+          <AppNotice onOpen={onSettings} />
           <Row
             icon="book"
             name="Álbum de gatos"
@@ -126,7 +150,7 @@ function AndroidApp() {
   const button = 'flex min-h-12 items-center justify-center rounded-2xl bg-sun px-4 text-center font-display text-lg font-bold text-ink'
   return (
     <section className="mt-7 shrink-0 rounded-2xl bg-panel p-4">
-      <h2 className="font-display text-lg font-bold">{state === 'old' ? 'Hay una app nueva' : 'App para Android'}</h2>
+      <h2 className="font-display text-lg font-bold">{state === 'old' ? 'Hay una versión nueva de la app' : 'App para Android'}</h2>
       <p className="mb-3 mt-1 text-sm text-cream/80">
         {state === 'old'
           ? 'Instálala encima de la que tienes, sin desinstalarla: así conservas tu progreso.'
@@ -141,9 +165,13 @@ function AndroidApp() {
           Descargar
         </button>
       ) : (
-        <p className="text-sm">
-          Descárgala en el navegador: <b className="break-all text-sun">{APK_URL.replace('https://', '')}</b>
-        </p>
+        // La app de prueba no sabe abrir el navegador, pero sí compartir
+        <>
+          <p className="mb-3 text-sm">
+            Abre esta dirección en el navegador: <b className="select-text break-all text-sun">{APK_URL.replace('https://', '')}</b>. Con el botón la copias o te la mandas.
+          </p>
+          <ShareButton text={APK_URL} name="Compartir enlace" />
+        </>
       )}
     </section>
   )
