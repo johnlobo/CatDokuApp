@@ -1,36 +1,24 @@
 #!/usr/bin/env python3
-"""Genera los 200 niveles de CatDokuApp en public/levels.json.
+"""Genera los niveles de CatDokuApp y sus mundos en public/levels.json.
 
 Los tableros salen de generador_catdoku.py (copia del de catdoku para CPC, que
 es la implementación de referencia del compendio), con semillas fijas, así que
 el resultado es reproducible. Cada tablero tiene solución única y se resuelve
 por deducción (técnicas T1..T4, sin adivinar).
 
-Tramos (se juegan en orden; cada nivel desbloquea el siguiente):
+Un tablero publicado conserva su número para siempre: el progreso de los
+jugadores (estrellas, récords y partidas a medias) va por número. Los 1..200 son
+los niveles seguidos que había hasta la v1.11. Este programa nunca los cambia:
+lee levels.json, le añade los tableros que falten y vuelve a repartir los mundos.
 
-    tramo 1   10 niveles  5x5    T1-T2
-    tramo 2   10 niveles  6x6    T2-T3
-    tramo 3   10 niveles  7x7    T3
-    tramo 4   10 niveles  8x8    T4, 1-10 usos
-    tramo 5   10 niveles  9x9    T4, 11+ usos
-    tramo 6   20 niveles 10x10   T4, 11+ usos
-    tramo 7   40 niveles 11x11   T4, 11+ usos
-    tramo 8   90 niveles 11x11   "maestro": los de más usos de T4
-
-Cada tamaño se genera en una reserva (pool) mayor que lo que se usa, se ordena
-de más fácil a más difícil (usos de T4, técnica, pasos) y se toman niveles
-repartidos por toda la curva. Los 11x11 son una sola reserva de 220: los 90
-más difíciles forman el tramo maestro y los 40 del tramo 7 se reparten entre
-los 130 restantes.
-
-Generar es lento (sobre todo 11x11, varias horas). Cada tablero se guarda en
-generator/cache/ en cuanto termina, así que el proceso se puede cortar y
-retomar: los tableros ya hechos no se repiten.
+Los mundos son 10, de 20 niveles, y mezclan tamaños según MIX. Cada tamaño se
+ordena de más fácil a más difícil y se reparte en ese orden, así que los mundos
+avanzados llevan lo más difícil de cada uno. El último nivel es el "jefe". Los
+11x11 que no caben en los mundos quedan en "classics".
 
     python3 generator/gen_levels.py            # genera lo que falte y escribe levels.json
     python3 generator/gen_levels.py --jobs 6   # procesos en paralelo (por defecto, todos los núcleos)
-    python3 generator/gen_levels.py --only 5 6 # solo esos tamaños de reserva (para probar)
-    python3 generator/gen_levels.py --draft    # levels.json con los tramos ya completos
+    python3 generator/gen_levels.py --only 6 7 # solo genera esos tamaños
 """
 
 import argparse
@@ -47,6 +35,8 @@ ROOT = os.path.dirname(HERE)
 GENERATOR = os.path.join(HERE, "generador_catdoku.py")
 CACHE_DIR = os.path.join(HERE, "cache")
 OUTPUT_PATH = os.path.join(ROOT, "public", "levels.json")
+sys.path.insert(0, HERE)
+import hint_model  # noqa: E402
 
 # Bandas de catdoku (las mismas que el juego de CPC): técnica mínima que
 # necesita el tablero, usos de T4 y pasos / n^2.
@@ -61,21 +51,30 @@ BANDS = {
 }
 
 # Reserva por tamaño: cuántos tableros se generan.
-POOLS = {5: 20, 6: 20, 7: 20, 8: 20, 9: 20, 10: 30, 11: 220}
+POOLS = {5: 20, 6: 36, 7: 46, 8: 48, 9: 38, 10: 30, 11: 220}
 
-# Tramos: (número, nombre, n, cuántos, límite de tiempo en segundos).
-# Los límites son los del CPC: EASY 1000, MEDIUM 1500, HARD 2000,
-# EXPERT 3000, MASTER 4000.
-TIERS = [
-    (1, "Iniciación", 5, 10, 1000),
-    (2, "Fácil", 6, 10, 1000),
-    (3, "Medio", 7, 10, 1500),
-    (4, "Difícil", 8, 10, 2000),
-    (5, "Experto", 9, 10, 3000),
-    (6, "Master", 10, 20, 4000),
-    (7, "Master", 11, 40, 4000),
-    (8, "Maestro", 11, 90, 4000),
+# Límite de tiempo por tamaño, en segundos: los del CPC.
+LIMITS = {5: 1000, 6: 1000, 7: 1500, 8: 2000, 9: 3000, 10: 4000, 11: 4000}
+
+# Mundos: nombre y cuántos tableros de cada tamaño, de 5x5 a 11x11.
+MIX = [
+    ("El cojín", (10, 7, 3, 0, 0, 0, 0)),
+    ("El jardín", (0, 9, 8, 3, 0, 0, 0)),
+    ("La cocina", (0, 5, 8, 6, 1, 0, 0)),
+    ("El tejado", (0, 3, 7, 7, 3, 0, 0)),
+    ("El callejón", (0, 2, 5, 7, 5, 1, 0)),
+    ("La biblioteca", (0, 0, 3, 5, 6, 4, 2)),
+    ("El puerto", (0, 0, 2, 4, 4, 5, 5)),
+    ("El bosque", (0, 0, 1, 3, 4, 5, 7)),
+    ("El desván", (0, 0, 0, 2, 3, 4, 11)),
+    ("La luna", (0, 0, 0, 1, 2, 3, 14)),
 ]
+WORLD = 20
+STARS_PER_WORLD = 30           # el mundo k se abre con 30·(k-1) estrellas, o al acabar el anterior
+
+# Tiempo de oro: lo que tardaría el bot Callejero de LoboPlay (bot.ts), sin azar ni
+# fallos, y con más margen cuanto más pasa el tablero de 7x7, donde sale un minuto.
+GOLD_PACE = 3.2
 
 LARGE = {10, 11}               # partición reparada en vez de muestreo con rechazo
 LARGE_ATTEMPTS = 20000
@@ -178,73 +177,102 @@ def spread(items, count):
     return [items[(i * len(items)) // count] for i in range(count)]
 
 
-def assemble(draft=False):
-    """Escribe levels.json. Con draft, solo los tramos cuya reserva está completa."""
-    pools = {}
-    for n, size in POOLS.items():
-        paths = [cache_path(n, i) for i in range(size)]
-        if draft and not all(os.path.exists(p) for p in paths):
-            continue
-        boards = []
-        for path in paths:
-            with open(path) as f:
-                boards.append(json.load(f))
-        pools[n] = sorted(boards, key=difficulty_key)
+def level_key(level):
+    return (level["t4"], level["technique"], level["steps"], level["source"])
 
-    chosen = {}
-    for number, _, n, count, _ in TIERS:
-        if n != 11 and n in pools:
-            chosen[number] = spread(pools[n], count)
-    if 11 in pools:
-        master = TIERS[-1][3]
-        chosen[8] = pools[11][-master:]
-        chosen[7] = spread(pools[11][:-master], TIERS[6][3])
 
-    levels = []
-    tiers = []
-    for number, name, n, count, limit in TIERS:
-        if number not in chosen:
-            print(f"  tramo {number} ({n}x{n}): reserva incompleta, se omite (borrador)")
-            continue
-        group = chosen[number]
-        assert len(group) == count, (number, len(group))
-        tiers.append(dict(tier=number, name=name, n=n, count=count, timeLimit=limit,
-                          firstLevel=len(levels) + 1))
-        for board in group:
-            m = board["metricas"]
-            levels.append(dict(
-                level=len(levels) + 1,
-                tier=number,
-                n=n,
-                regions=board["regiones"],
-                solution=board["solucion"],
-                technique=m["tier_min"],
-                t4=m["t4"],
-                steps=m["pasos"],
-                source=board["id"],
-            ))
-        t4 = [b["metricas"]["t4"] for b in group]
-        print(f"  tramo {number} ({n}x{n}): {count} niveles, usos de T4 {t4[0]}..{t4[-1]}")
+def gold_time(level):
+    """Segundos del tiempo de oro, de 5 en 5."""
+    n = level["n"]
+    grid = [g for row in level["regions"] for g in row]
+    cats = [tuple(c) for c in level["solution"]]
+    marks = [0] * (n * n)
+    total, work = GOLD_PACE, 0.0
+    while True:
+        found = hint_model.hint(n, grid, cats, marks)
+        kind, _, _, extra = found
+        if kind == hint_model.NONE:
+            break
+        if kind == hint_model.ONE:
+            total += 2 * (work + 1) ** 0.35 * GOLD_PACE * n / 7 * max(1, n / 7)
+            work = 0.0
+        elif kind == hint_model.RULED:
+            work += 0.2
+        else:
+            work += 0.5 + 0.5 * extra[0] if kind == hint_model.FIT else 2.5
+        hint_model.apply(n, grid, marks, found)
+    return max(5, round(total / 5) * 5)
 
-    data = dict(version=1, hintCostSeconds=HINT_COST_SECONDS, lives=LIVES,
-                tiers=tiers, levels=levels)
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
+
+def new_level(board):
+    m = board["metricas"]
+    return dict(n=board["n"] if "n" in board else len(board["regiones"]), regions=board["regiones"],
+                solution=board["solucion"], technique=m["tier_min"], t4=m["t4"], steps=m["pasos"],
+                source=board["id"])
+
+
+def arrange(levels, first):
+    """El orden dentro de un mundo: el jefe al final y, antes, cuatro tandas de fácil
+    a difícil. El primer mundo sube sin más."""
+    levels = sorted(levels, key=lambda lv: (lv["n"], level_key(lv)))
+    boss = levels.pop()
+    if not first:
+        levels = [lv for k in range(4) for lv in levels[k::4]]
+    return levels + [boss]
+
+
+def assemble():
+    with open(OUTPUT_PATH) as f:
+        published = json.load(f)["levels"]
+    levels = [{k: lv[k] for k in ("level", "n", "regions", "solution", "technique", "t4", "steps", "source")}
+              for lv in published]
+    used = {json.dumps(lv["regions"]) for lv in levels}
+    sizes = sorted(LIMITS)
+    chosen, classics = {}, []
+    for k, n in enumerate(sizes):
+        need = sum(mix[k] for _, mix in MIX)
+        have = sorted((lv for lv in levels if lv["n"] == n), key=level_key)
+        if len(have) > need:
+            picked = spread(have, need)
+            classics += [lv for lv in have if lv not in picked]
+        else:
+            fresh = []
+            for i in range(POOLS[n]):
+                with open(cache_path(n, i)) as f:
+                    lv = new_level(json.load(f))
+                if json.dumps(lv["regions"]) not in used:
+                    fresh.append(lv)
+            fresh = spread(sorted(fresh, key=level_key), need - len(have))
+            assert len(have) + len(fresh) == need, (n, len(have), len(fresh), need)
+            for lv in fresh:
+                levels.append(dict(level=len(levels) + 1, **lv))
+                have.append(levels[-1])
+            picked = sorted(have, key=level_key)
+        chosen[n] = picked
+
+    worlds = []
+    for w, (name, mix) in enumerate(MIX):
+        assert sum(mix) == WORLD, name
+        group = [lv for k, n in enumerate(sizes) for lv in [chosen[n].pop(0) for _ in range(mix[k])]]
+        worlds.append(dict(name=name, stars=w * STARS_PER_WORLD,
+                           levels=[lv["level"] for lv in arrange(group, w == 0)]))
+    with ProcessPoolExecutor() as pool:
+        for lv, gold in zip(levels, pool.map(gold_time, levels)):
+            lv["gold"] = gold
+
+    data = dict(version=2, hintCostSeconds=HINT_COST_SECONDS, lives=LIVES, limits=LIMITS, worlds=worlds,
+                classics=[lv["level"] for lv in classics], levels=levels)
     with open(OUTPUT_PATH, "w") as f:
         json.dump(data, f, separators=(",", ":"), ensure_ascii=False)
         f.write("\n")
-    print(f"{len(levels)} niveles en {os.path.relpath(OUTPUT_PATH, ROOT)}")
+    print(f"{len(worlds)} mundos y {len(classics)} clásicos: {len(levels)} tableros en {os.path.relpath(OUTPUT_PATH, ROOT)}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", type=int, default=os.cpu_count())
     parser.add_argument("--only", type=int, nargs="*", help="tamaños de reserva a generar")
-    parser.add_argument("--draft", action="store_true",
-                        help="no genera: escribe levels.json con los tramos ya completos")
     args = parser.parse_args()
-    if args.draft:
-        assemble(draft=True)
-        return 0
     os.makedirs(CACHE_DIR, exist_ok=True)
 
     jobs = []

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import dormido from '../assets/dormido.webp'
 import inicio from '../assets/inicio.webp'
 import { streak } from '../core/daily'
-import type { Tier } from '../core/types'
+import type { LevelPack } from '../core/types'
+import { labelOf, solved, totalStars, worldOf } from '../core/worlds'
 import type { Progress } from '../storage'
 import { Art, Button, Dialog, formatTime, Stars } from './common'
 import { onlineText, useHome } from './Friends'
@@ -11,8 +12,9 @@ import { IconButton, Shell, Switches, type Option } from './Shell'
 
 interface Props {
   progress: Progress
-  total: number
-  tiers: Tier[]
+  pack: LevelPack
+  /** El nivel que toca, o null si están todos superados. */
+  next: number | null
   /** El reto de hoy, si se han podido cargar los retos. */
   daily: { today: number; n: number } | null
   onDaily: () => void
@@ -46,13 +48,14 @@ function Row({ icon, name, text, live, side, onClick }: RowProps) {
   )
 }
 
-export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels, onRules, onMulti, onSettings }: Props) {
+export function Menu({ progress, pack, next, daily, onDaily, onPlay, onLevels, onRules, onMulti, onSettings }: Props) {
   const online = onlineText(useHome().me?.friends ?? [])
-  const done = progress.completed >= total
-  const next = Math.min(progress.completed + 1, total)
-  const tier = [...tiers].reverse().find((t) => t.firstLevel <= next) ?? tiers[0]
-  const resuming = progress.resumes[next] !== undefined
-  const stars = Object.values(progress.stars).reduce((a, b) => a + b, 0)
+  const ids = pack.worlds.flatMap((w) => w.levels)
+  const total = ids.length
+  const count = ids.filter((l) => solved(progress, l)).length
+  const n = next === null ? 0 : pack.levels[next - 1].n
+  const resuming = next !== null && progress.resumes[next] !== undefined
+  const stars = totalStars(pack, progress)
 
   const result = daily ? progress.daily.results[daily.today] : undefined
   const run = daily ? streak(progress.daily.results, daily.today) : 0
@@ -63,22 +66,22 @@ export function Menu({ progress, total, tiers, daily, onDaily, onPlay, onLevels,
         <div className="relative mb-2 min-h-[150px] flex-1">
           <Art src={inicio} className="absolute inset-0 h-full w-full" />
         </div>
-        {done ? (
-          <p className="rounded-2xl bg-panel p-4 text-center font-display text-lg font-bold text-sun">¡Has superado los {total} niveles!</p>
+        {next === null ? (
+          <p className="rounded-2xl bg-panel p-4 text-center font-display text-lg font-bold text-sun">¡Has superado todos los niveles!</p>
         ) : (
           <Button variant="primary" className="shrink-0 !text-[22px]" onClick={onPlay}>
-            {resuming ? `Continuar nivel ${next}` : `Jugar nivel ${next}`}
+            {`${resuming ? 'Continuar' : 'Jugar'} ${labelOf(pack, next)}`}
           </Button>
         )}
-        <p className="mt-2 text-center font-bold">{done ? 'Todos superados' : `${tier.name} · ${tier.n}×${tier.n}`}</p>
+        <p className="mt-2 text-center font-bold">{next === null ? 'Todos superados' : `${worldOf(pack, next).name} · ${n}×${n}`}</p>
         <div className="mx-auto mb-3 mt-1.5 h-1.5 w-2/3 shrink-0 overflow-hidden rounded-full bg-panel">
-          <div className="h-full rounded-full bg-sun" style={{ width: `${(progress.completed / total) * 100}%` }} />
+          <div className="h-full rounded-full bg-sun" style={{ width: `${(count / total) * 100}%` }} />
         </div>
         <div className="flex flex-col gap-2.5">
           <Row
             icon="book"
             name="Álbum de gatos"
-            text={`${progress.completed} de ${total} niveles`}
+            text={`${count} de ${total} niveles`}
             onClick={onLevels}
             side={
               <span className="flex items-center gap-1 font-bold tabular-nums text-sun">
@@ -122,8 +125,8 @@ interface SettingsProps {
 
 export function Settings({ progress, onToggle, onReset, onBack }: SettingsProps) {
   const [confirm, setConfirm] = useState(false)
-  const { completed, resumes, daily } = progress
-  const hasProgress = completed > 0 || Object.keys(resumes).length > 0 || Object.keys(daily.results).length > 0 || daily.resume !== null
+  const { completed, best, resumes, daily } = progress
+  const hasProgress = completed > 0 || Object.keys(best).length > 0 || Object.keys(resumes).length > 0 || Object.keys(daily.results).length > 0 || daily.resume !== null
   return (
     <Shell title="Ajustes" back={onBack} action={<span />}>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-5">

@@ -13,29 +13,26 @@ export interface Level {
   solution: [number, number][]
 }
 
-/** Un nivel de levels.json, con su tramo y sus medidas de dificultad. */
+/** Un tablero de levels.json, con sus medidas de dificultad. */
 export interface PackLevel extends Level {
-  tier: number
   technique: number
   t4: number
   steps: number
   source: string
-}
-
-export interface Tier {
-  tier: number
-  name: string
-  n: number
-  count: number
-  /** Segundos antes de "Tiempo agotado". */
-  timeLimit: number
-  firstLevel: number
+  /** Segundos: con este tiempo o menos se gana la medalla de oro. */
+  gold: number
 }
 
 export interface LevelPack {
   version: number
   hintCostSeconds: number
   lives: number
-  tiers: Tier[]
+  /** Segundos antes de "Tiempo agotado", por tamaño del tablero. */
+  limits: Record<number, number>
+  /** Los niveles de cada mundo, en orden y por su número. `stars` son las que lo abren. */
+  worlds: { name: string; stars: number; levels: number[] }[]
+  /** Los que ya no están en ningún mundo. */
+  classics: number[]
+  /** El tablero número k está en k - 1. */
   levels: PackLevel[]
 }

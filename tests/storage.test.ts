@@ -37,7 +37,7 @@ describe('progreso guardado', () => {
   it('repetir un nivel guarda lo mejor de cada cosa', () => {
     let p = finishLevel(EMPTY_PROGRESS, 1, { time: 50, stars: 1 })
     p = finishLevel(p, 1, { time: 80, stars: 3 })
-    expect([p.completed, p.best[1], p.stars[1]]).toEqual([1, 50, 3])
+    expect([p.last, p.best[1], p.stars[1]]).toEqual([1, 50, 3])
   })
 
   it('no hay nada que guardar si la partida no ha cambiado', () => {
