@@ -122,6 +122,15 @@ ARKOS_TOOLS=.../ArkosTracker3/tools ARKOS_PROFILE=.../cpctelera/SDCC_Z80.xml npm
 
 `src/core/hint.ts` es una traducción, regla a regla, de `generator/hint_model.py`, el modelo de `hint.s` del CPC. Los tests comparan las dos versiones en estados aleatorios de cada tamaño y en partidas enteras resueltas con las propias pistas. Si cambia `levels.json` o el modelo, hay que regenerar `tests/fixtures/hints.json`.
 
+## App de Android
+
+`android/` es una app mínima que carga https://catdoku.dp360.eu en su propio WebView, sin Chrome: así Family Link le cuenta el tiempo aparte. El juego se actualiza solo; el APK únicamente cambia si cambia `android/`.
+
+- Descarga: https://catdoku.dp360.eu/catdoku.apk (`public/catdoku.apk`, compilado y firmado a mano).
+- `android/build.sh` lo compila en Docker y lo deja en `public/`. La clave de firma está fuera del repo, en `~/.catdoku`: sin ella no se puede actualizar la app instalada.
+- Versión nueva: subir `VERSION_CODE` y `VERSION_NAME` en `build.sh` y `LATEST` en `src/android.ts`. La app instalada avisa en su menú.
+- `public/.well-known/assetlinks.json` permite que los enlaces de invitación se abran en la app. Lleva la huella de la clave.
+
 ## Desarrollo
 
 ```sh

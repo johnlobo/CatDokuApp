@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "eu.dp360.catdoku",
+      "sha256_cert_fingerprints": ["94:FD:36:FA:75:D3:2B:52:84:4F:4A:58:D0:0E:AB:07:42:B3:BE:06:4F:F9:81:78:5E:68:E8:3C:44:5C:A2:93"]
+    }
+  }
+]

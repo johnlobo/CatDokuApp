@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { APK_URL, currentApp } from '../android'
 import dormido from '../assets/dormido.webp'
 import inicio from '../assets/inicio.webp'
 import { streak } from '../core/daily'
@@ -78,6 +79,7 @@ export function Menu({ progress, pack, next, daily, onDaily, onPlay, onLevels, o
           <div className="h-full rounded-full bg-sun" style={{ width: `${(count / total) * 100}%` }} />
         </div>
         <div className="flex flex-col gap-2.5">
+          {currentApp() === 'old' && <Row icon="gear" name="Hay una app nueva" text="Toca para ver cómo instalarla" live onClick={onSettings} />}
           <Row
             icon="book"
             name="Álbum de gatos"
@@ -116,6 +118,37 @@ export function Menu({ progress, pack, next, daily, onDaily, onPlay, onLevels, o
   )
 }
 
+/** Descargar la app de Android, o su versión nueva. En otros móviles, y si está al día, nada. */
+function AndroidApp() {
+  const state = currentApp()
+  if (state === 'none' || state === 'current') return null
+  const bridge = window.CatDokuAndroid
+  const button = 'flex min-h-12 items-center justify-center rounded-2xl bg-sun px-4 text-center font-display text-lg font-bold text-ink'
+  return (
+    <section className="mt-7 shrink-0 rounded-2xl bg-panel p-4">
+      <h2 className="font-display text-lg font-bold">{state === 'old' ? 'Hay una app nueva' : 'App para Android'}</h2>
+      <p className="mb-3 mt-1 text-sm text-cream/80">
+        {state === 'old'
+          ? 'Instálala encima de la que tienes, sin desinstalarla: así conservas tu progreso.'
+          : 'El mismo juego en su propia app. Los niveles empiezan de cero; lo del multijugador se puede pasar.'}
+      </p>
+      {!bridge ? (
+        <a href={APK_URL} download className={button}>
+          Descargar
+        </a>
+      ) : bridge.update ? (
+        <button type="button" onClick={() => bridge.update?.()} className={`w-full ${button}`}>
+          Descargar
+        </button>
+      ) : (
+        <p className="text-sm">
+          Descárgala en el navegador: <b className="break-all text-sun">{APK_URL.replace('https://', '')}</b>
+        </p>
+      )}
+    </section>
+  )
+}
+
 interface SettingsProps {
   progress: Progress
   onToggle: (option: Option) => void
@@ -134,6 +167,7 @@ export function Settings({ progress, onToggle, onReset, onBack }: SettingsProps)
         <Button variant="ghost" className="mt-7 shrink-0" disabled={!hasProgress} onClick={() => setConfirm(true)}>
           Borrar progreso
         </Button>
+        <AndroidApp />
         <div className="flex min-h-[140px] flex-1 items-center">
           <Art src={dormido} />
         </div>

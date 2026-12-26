@@ -34,6 +34,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,json,webmanifest}'],
+        // Que la app no conteste con su página a quien pide estos ficheros
+        navigateFallbackDenylist: [/\.apk$/, /\/\.well-known\//],
       },
     }),
   ],
