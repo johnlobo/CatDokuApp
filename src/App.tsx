@@ -15,6 +15,7 @@ import { Multi } from './ui/Multi'
 import { Rules } from './ui/Rules'
 import { MenuContext, MenuSheet, type Option } from './ui/Shell'
 import { Tutorial } from './ui/Tutorial'
+import { useAppUpdate } from './update'
 
 type Home = 'menu' | 'levels'
 type Screen =
@@ -76,6 +77,7 @@ function Screens() {
   const [open, setOpen] = useState(false)
   const now = useNow()
   useAudioUnlock()
+  useAppUpdate(screen.name === 'menu' && !open)
   useEffect(() => setAudioOptions(progress.music, progress.sound), [progress.music, progress.sound])
   useMusic(!['game', 'dailyGame', 'tutorial', 'multi'].includes(screen.name))
 
