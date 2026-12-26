@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { setAudioOptions, useAudioUnlock, useMusic } from './audio/player'
 import { dailyLevel, dayNumber, type DailyPack } from './core/daily'
 import type { LevelPack } from './core/types'
+import { labelOf, nextLevel, worldOf, worldsOf } from './core/worlds'
 import { parseCode } from './net/protocol'
 import { home } from './net/home'
 import { openSeat } from './net/saved'
@@ -9,7 +10,7 @@ import { EMPTY_PROGRESS, loadProgress, saveProgress, type Progress } from './sto
 import { DailyDone, DailyGame, DailyIntro } from './ui/Daily'
 import { InviteBanner } from './ui/Friends'
 import { LevelGame } from './ui/LevelGame'
-import { Levels } from './ui/Levels'
+import { Album, WorldPage } from './ui/Levels'
 import { Menu, Settings } from './ui/Menu'
 import { Multi } from './ui/Multi'
 import { Rules } from './ui/Rules'
@@ -17,9 +18,11 @@ import { MenuContext, MenuSheet, type Option } from './ui/Shell'
 import { Tutorial } from './ui/Tutorial'
 import { useAppUpdate } from './update'
 
-type Home = 'menu' | 'levels'
+type Home = 'menu' | 'world'
 type Screen =
-  | { name: Home }
+  | { name: 'menu' }
+  | { name: 'levels' }
+  | { name: 'world'; world: number }
   | { name: 'daily' }
   | { name: 'dailyGame'; day: number }
   | { name: 'rules' }
@@ -118,13 +121,12 @@ function Screens() {
   if (error) return <p className="p-8 text-center">No se han podido cargar los niveles.</p>
   if (!pack) return <p className="p-8 text-center text-cream/70">Cargando…</p>
 
-  const total = pack.levels.length
   const rules = { lives: pack.lives, hintCostSeconds: pack.hintCostSeconds }
   const menu = () => setScreen({ name: 'menu' })
   const today = daily ? dayNumber(daily.start, now) : 0
   const play = (level: number, from: Home) => setScreen({ name: 'game', level, run: Date.now(), from })
 
-  const next = Math.min(progress.completed + 1, total)
+  const next = nextLevel(pack, progress)
   const openDaily = () => setScreen({ name: 'daily' })
 
   const content = () => {
@@ -135,8 +137,8 @@ function Screens() {
     }
     return (
       <Tutorial
-        playLabel={progress.resumes[next] ? `Continuar nivel ${next}` : `Jugar nivel ${next}`}
-        onPlay={leave(() => play(next, 'menu'))}
+        playLabel={next === null ? 'Ir al inicio' : `${progress.resumes[next] ? 'Continuar' : 'Jugar'} ${labelOf(pack, next)}`}
+        onPlay={leave(() => (next === null ? menu() : play(next, 'menu')))}
         onDaily={daily && today >= 1 ? leave(openDaily) : undefined}
         onExit={leave(menu)}
       />
@@ -151,7 +153,7 @@ function Screens() {
         key={screen.day}
         pack={daily}
         day={screen.day}
-        tiers={pack.tiers}
+        limits={pack.limits}
         rules={rules}
         progress={progress}
         onUpdate={update}
@@ -175,39 +177,43 @@ function Screens() {
     )
   if (screen.name === 'levels')
     return (
-      <Levels
+      <Album pack={pack} progress={progress} onOpen={(world) => setScreen({ name: 'world', world })} onBack={menu} />
+    )
+  if (screen.name === 'world')
+    return (
+      <WorldPage
+        key={screen.world}
         pack={pack}
+        world={worldsOf(pack).find((w) => w.number === screen.world)!}
         progress={progress}
-        onPlay={(level) => play(level, 'levels')}
-        onBack={menu}
+        onPlay={(level) => play(level, 'world')}
+        onBack={() => setScreen({ name: 'levels' })}
       />
     )
   if (screen.name === 'game') {
-    const level = pack.levels[screen.level - 1]
-    const tier = pack.tiers.find((t) => t.tier === level.tier)!
+    const back = () => setScreen(screen.from === 'menu' ? { name: 'menu' } : { name: 'world', world: worldOf(pack, screen.level).number })
     return (
       <LevelGame
         key={screen.run}
-        level={level}
-        tier={tier}
-        total={total}
+        pack={pack}
+        number={screen.level}
         rules={rules}
         progress={progress}
         onUpdate={update}
-        onNext={() => (screen.level >= total ? menu() : play(screen.level + 1, screen.from))}
-        onBack={() => setScreen({ name: screen.from })}
-        backLabel={screen.from === 'levels' ? 'Volver al álbum' : 'Volver al inicio'}
+        onNext={(level) => (level === null ? menu() : play(level, screen.from))}
+        onBack={back}
+        backLabel={screen.from === 'world' ? 'Volver al mundo' : 'Volver al inicio'}
       />
     )
   }
   return (
     <Menu
       progress={progress}
-      total={total}
-      tiers={pack.tiers}
+      pack={pack}
+      next={next}
       daily={daily && today >= 1 ? { today, n: dailyLevel(daily, today).n } : null}
       onDaily={openDaily}
-      onPlay={() => play(next, 'menu')}
+      onPlay={() => next !== null && play(next, 'menu')}
       onLevels={() => setScreen({ name: 'levels' })}
       onRules={() => setScreen({ name: 'rules' })}
       onMulti={() => setScreen({ name: 'multi', invite: null, run: Date.now() })}

@@ -2,7 +2,7 @@ import dormido from '../assets/dormido.webp'
 import type { LevelPack } from '../core/types'
 import { Cat, XMark } from './Cat'
 import { Button, formatTime, Stars } from './common'
-import { NoTouch } from './Icon'
+import { Icon, NoTouch } from './Icon'
 import { Shell } from './Shell'
 
 const cell = 'h-5 w-5 rounded-[5px]'
@@ -100,14 +100,25 @@ export function Rules({ pack, onTutorial, onBack }: { pack: LevelPack; onTutoria
           El <b>reto diario</b> es un tablero nuevo cada día, el mismo para todos, más difícil según avanza la semana. Si
           pierdes puedes repetirlo ese día, pero ya solo da una estrella. Supéralo cada día para mantener la racha.
         </p>
-        <p>Los niveles del álbum se desbloquean al superar el anterior. Cada tramo tiene su límite de tiempo:</p>
+        <p>
+          El álbum tiene {pack.worlds.length} <b>mundos</b> de 20 niveles, con tableros de varios tamaños y uno más difícil al final. En
+          cada mundo hay siempre tres niveles abiertos: si uno se te atasca, prueba otro. Un mundo se abre al reunir sus
+          estrellas o al superar entero el anterior.
+        </p>
+        <p className="flex items-center gap-3 rounded-2xl bg-panel p-3">
+          <Icon name="medal" className="h-9 w-9" />
+          <span>
+            Cada nivel tiene un <b>tiempo de oro</b>. Si lo acabas en ese tiempo o menos, ganas su medalla. No hace falta para avanzar.
+          </span>
+        </p>
+        <p>El tiempo máximo depende del tablero:</p>
         <ul className="space-y-1 rounded-2xl bg-panel p-3 text-sm">
-          {pack.tiers.map((t) => (
-            <li key={t.tier} className="flex justify-between gap-2">
+          {Object.entries(pack.limits).map(([n, limit]) => (
+            <li key={n} className="flex justify-between gap-2">
               <span>
-                Niveles {t.firstLevel}–{t.firstLevel + t.count - 1} · {t.name} {t.n}×{t.n}
+                {n}×{n}
               </span>
-              <span className="tabular-nums text-sun">{formatTime(t.timeLimit)}</span>
+              <span className="tabular-nums text-sun">{formatTime(limit)}</span>
             </li>
           ))}
         </ul>

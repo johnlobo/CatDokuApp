@@ -22,8 +22,10 @@ export interface DailyProgress {
 }
 
 export interface Progress {
-  /** Niveles superados: el siguiente que se juega es completed + 1. */
+  /** Hasta la v1.11 los niveles iban seguidos: están superados del 1 a este. Ya no cambia. */
   completed: number
+  /** El último nivel al que se ha jugado. */
+  last: number | null
   /** Mejor tiempo de cada nivel superado, en segundos. */
   best: Record<number, number>
   /** Más estrellas conseguidas en cada nivel. Falta en los superados antes de que hubiera estrellas. */
@@ -40,6 +42,7 @@ export interface Progress {
 
 export const EMPTY_PROGRESS: Progress = {
   completed: 0,
+  last: null,
   best: {},
   stars: {},
   autoMark: false,
@@ -63,9 +66,10 @@ export function parseProgress(raw: string | null): Progress {
     const resumes = { ...old, ...record<Resume>(data.resumes) }
     const results = record<DailyResult>(data.daily?.results)
     // Quien ya jugaba antes de que hubiera tutorial no lo necesita
-    const played = !!data.completed || Object.keys(resumes).length > 0 || Object.keys(results).length > 0 || !!data.daily?.resume
+    const played = !!data.completed || Object.keys(record(data.best)).length > 0 || Object.keys(resumes).length > 0 || Object.keys(results).length > 0 || !!data.daily?.resume
     return {
       completed: Number.isInteger(data.completed) ? data.completed! : 0,
+      last: Number.isInteger(data.last) ? data.last! : null,
       best: record<number>(data.best),
       stars: record<number>(data.stars),
       autoMark: !!data.autoMark,
@@ -107,14 +111,15 @@ function sameResume(a: Resume | null | undefined, b: Resume): boolean {
 // Los cambios de progreso devuelven el mismo objeto si no hay nada que guardar
 
 export function saveResume(p: Progress, resume: Resume): Progress {
-  return sameResume(p.resumes[resume.level], resume) ? p : { ...p, resumes: { ...p.resumes, [resume.level]: resume } }
+  if (p.last === resume.level && sameResume(p.resumes[resume.level], resume)) return p
+  return { ...p, last: resume.level, resumes: { ...p.resumes, [resume.level]: resume } }
 }
 
 /** Nivel superado: se guarda lo mejor de cada cosa y se borra su partida a medias. */
 export function finishLevel(p: Progress, level: number, { time, stars }: { time: number; stars: number }): Progress {
   return {
     ...withoutResume(p, level),
-    completed: Math.max(p.completed, level),
+    last: level,
     best: { ...p.best, [level]: Math.min(time, p.best[level] ?? Infinity) },
     stars: { ...p.stars, [level]: Math.max(stars, p.stars[level] ?? 0) },
   }

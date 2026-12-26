@@ -36,6 +36,8 @@ interface Props {
   title: string
   subtitle: string
   timeLimit: number
+  /** Tiempo de oro, en segundos. El reto diario no tiene. */
+  gold?: number
   rules: Rules
   autoMark: boolean
   /** Partida a medias; solo vale si es de este mismo nivel. */
@@ -60,7 +62,7 @@ function start(level: Level, timeLimit: number, rules: Rules, resume: Resume | u
 
 /** Una partida, sea de un nivel o del reto diario. Quien la usa decide qué se guarda. */
 export function Game(props: Props) {
-  const { level, title, subtitle, timeLimit, rules, autoMark, onBack, backLabel, lostNote, renderWin } = props
+  const { level, title, subtitle, timeLimit, gold, rules, autoMark, onBack, backLabel, lostNote, renderWin } = props
   const [game, setGame] = useState(() => start(level, timeLimit, rules, props.resume))
   const [wave, setWave] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
@@ -146,7 +148,13 @@ export function Game(props: Props) {
         </div>
         <div className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-bar px-2 py-1.5 font-bold ring-1 ring-inset ring-line/50">
           <Icon name="clock" className="h-5 w-5 text-sun" />
-          Tiempo: <span className={`tabular-nums ${low ? 'text-alert' : ''}`}>{formatTime(game.elapsed)}</span>
+          {gold === undefined && 'Tiempo: '}
+          <span className={`tabular-nums ${low ? 'text-alert' : ''}`}>{formatTime(game.elapsed)}</span>
+          {gold !== undefined && (
+            <span role="img" aria-label={`Tiempo de oro: ${formatTime(gold)}`} className={`flex items-center gap-1 text-sm tabular-nums ${game.elapsed >= gold + 1 ? 'opacity-35' : ''}`}>
+              <Icon name="medal" className="h-5 w-5" /> {formatTime(gold)}
+            </span>
+          )}
         </div>
       </div>
       <div className="mt-2 h-1.5 shrink-0 overflow-hidden rounded-full bg-panel">
@@ -233,7 +241,7 @@ export function Game(props: Props) {
           }
         >
           <p className="text-lg font-bold">
-            {game.status === 'lost' ? 'Te has quedado sin vidas.' : `El límite de este tramo es ${formatTime(timeLimit)}.`}
+            {game.status === 'lost' ? 'Te has quedado sin vidas.' : `El límite de este tablero es ${formatTime(timeLimit)}.`}
           </p>
           {lostNote && <p className="-mt-2 font-medium text-cream/80">{lostNote}</p>}
         </EndScreen>

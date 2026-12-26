@@ -20,6 +20,8 @@ sys.path.insert(0, HERE)
 import hint_model  # noqa: E402
 
 LEVELS = os.path.join(ROOT, "public", "levels.json")
+# El primer y el último tablero de cada tramo de los 200 originales, de 5x5 a 11x11.
+SPANS = [(1, 10), (11, 20), (21, 30), (31, 40), (41, 50), (51, 70), (71, 110), (111, 200)]
 OUTPUT = os.path.join(ROOT, "tests", "fixtures", "hints.json")
 
 
@@ -39,10 +41,9 @@ def main():
     rng = random.Random(7)
     boards = []
     seen = set()
-    for tier in pack["tiers"]:
-        first = tier["firstLevel"] - 1
-        picks = [first, first + tier["count"] - 1]
-        solve = tier["tier"] in (5, 6, 8)
+    for low, high in SPANS:
+        picks = [low - 1, high - 1]
+        solve = low in (41, 51, 111)
         for index in picks:
             level = pack["levels"][index]
             n = level["n"]

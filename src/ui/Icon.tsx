@@ -47,6 +47,14 @@ const ICONS = {
       <path fill="none" stroke="#3b0937" strokeWidth="2.4" strokeLinecap="round" d="M9 10.5 H9.01 M15 10.5 H15.01 M8.5 15.5 H15.5" />
     </>
   ),
+  medal: (
+    <>
+      <path fill="#ff7f86" d="M6 1.5 H11 L13.5 9 H9 Z M18 1.5 H13 L10.5 9 H15 Z" />
+      <circle cx="12" cy="15.2" r="7.3" fill="#fed63b" stroke="#b9770e" strokeWidth="1.5" />
+      <path fill="#b9770e" d="M12 10.8 L13.3 13.7 L16.4 14 L14.1 16.1 L14.7 19.2 L12 17.6 L9.3 19.2 L9.9 16.1 L7.6 14 L10.7 13.7 Z" />
+    </>
+  ),
+  crown: <path fill="currentColor" d="M3 18.5 L1.8 7.2 L7.6 11.4 L12 4.2 L16.4 11.4 L22.2 7.2 L21 18.5 Z" />,
   star: <path fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" d="M12 2.6 L14.9 8.7 L21.6 9.6 L16.7 14.2 L17.9 20.8 L12 17.6 L6.1 20.8 L7.3 14.2 L2.4 9.6 L9.1 8.7 Z" />,
   heart: <path fill="currentColor" d="M12 21 C4.5 15.6 2 12 2 8.4 C2 5.2 4.4 3 7.2 3 C9.2 3 11 4 12 5.9 C13 4 14.8 3 16.8 3 C19.6 3 22 5.2 22 8.4 C22 12 19.5 15.6 12 21 Z" />,
   heartEmpty: <path {...line} strokeWidth="1.8" d="M12 20 C4.9 14.9 3 11.8 3 8.5 C3 5.8 5 4 7.3 4 C9.4 4 11 5.2 12 7.2 C13 5.2 14.6 4 16.7 4 C19 4 21 5.8 21 8.5 C21 11.8 19.1 14.9 12 20 Z" />,

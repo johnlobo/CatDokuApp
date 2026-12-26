@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Comprueba public/levels.json: cada nivel tiene una única solución, se resuelve
-por deducción (T1..T4, sin adivinar), su solución cumple las reglas y la
-dificultad sube en orden dentro de cada tramo.
+por deducción (T1..T4, sin adivinar) y su solución cumple las reglas. También los
+mundos: 20 niveles en cada uno, sin repetir, y los tamaños de gen_levels.py.
 
-    python3 generator/check_levels.py            # exige los 200 niveles
-    python3 generator/check_levels.py --partial  # acepta un borrador (gen_levels.py --draft)
+    python3 generator/check_levels.py
 """
 
-import argparse
 import importlib.util
 import json
 import os
@@ -18,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LEVELS = os.path.join(ROOT, "public", "levels.json")
 sys.path.insert(0, HERE)
-from gen_levels import TIERS, fits, load_generator  # noqa: E402
+from gen_levels import LIMITS, MIX, WORLD, fits, load_generator  # noqa: E402
 
 
 def rules_ok(level):
@@ -68,34 +66,26 @@ def check(level):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--partial", action="store_true")
-    args = parser.parse_args()
     with open(LEVELS) as f:
         pack = json.load(f)
     levels = pack["levels"]
     failures = []
 
-    expected = [(t[0], t[2], t[3]) for t in TIERS]
-    present = [(t["tier"], t["n"], t["count"]) for t in pack["tiers"]]
-    if not args.partial and present != expected:
-        failures.append(f"tramos {present}, se esperaban {expected}")
     if [lv["level"] for lv in levels] != list(range(1, len(levels) + 1)):
-        failures.append("los niveles no van numerados 1..N")
-    if not args.partial and len(levels) != 200:
-        failures.append(f"{len(levels)} niveles, se esperaban 200")
-
-    previous_max = None
-    for tier in pack["tiers"]:
-        group = levels[tier["firstLevel"] - 1: tier["firstLevel"] - 1 + tier["count"]]
-        if any(lv["tier"] != tier["tier"] or lv["n"] != tier["n"] for lv in group):
-            failures.append(f"tramo {tier['tier']}: niveles de otro tramo o tamaño")
-        keys = [(lv["t4"], lv["technique"], lv["steps"]) for lv in group]
-        if keys != sorted(keys):
-            failures.append(f"tramo {tier['tier']}: la dificultad no sube en orden")
-        if previous_max is not None and tier["n"] == previous_max[0] and keys[0][0] < previous_max[1]:
-            failures.append(f"tramo {tier['tier']}: empieza más fácil que el tramo anterior")
-        previous_max = (tier["n"], keys[-1][0])
+        failures.append("los tableros no van numerados 1..N")
+    placed = [i for w in pack["worlds"] for i in w["levels"]]
+    if sorted(placed + pack["classics"]) != list(range(1, len(levels) + 1)):
+        failures.append("hay tableros repetidos en los mundos o sin sitio")
+    if [w["name"] for w in pack["worlds"]] != [name for name, _ in MIX]:
+        failures.append("los mundos no son los de gen_levels.py")
+    for world, (name, mix) in zip(pack["worlds"], MIX):
+        sizes = [levels[i - 1]["n"] for i in world["levels"]]
+        if len(sizes) != WORLD or tuple(sizes.count(n) for n in sorted(LIMITS)) != mix:
+            failures.append(f"{name}: tamaños distintos de los previstos")
+        if sizes[-1] != max(sizes):
+            failures.append(f"{name}: el jefe no es de los más grandes")
+    if any(not 0 < lv["gold"] < LIMITS[lv["n"]] for lv in levels):
+        failures.append("hay tiempos de oro sin sentido")
     if len({lv["source"] for lv in levels}) != len(levels):
         failures.append("hay tableros repetidos")
 
@@ -106,7 +96,7 @@ def main():
     if failures:
         print("\n".join(failures))
         return 1
-    print(f"ok: {len(levels)} niveles en {len(pack['tiers'])} tramos")
+    print(f"ok: {len(levels)} tableros en {len(pack['worlds'])} mundos y {len(pack['classics'])} clásicos")
     return 0
 
 

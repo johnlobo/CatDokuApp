@@ -1,6 +1,6 @@
 # CatDokuApp
 
-CatDoku para móvil: una web app (PWA) que se instala desde el navegador y funciona sin conexión. Es la versión móvil del CatDoku para Amstrad CPC (`GlasnostFWK/projects/catdoku`), con sus mismas reglas, y los niveles se desbloquean uno tras otro.
+CatDoku para móvil: una web app (PWA) que se instala desde el navegador y funciona sin conexión. Es la versión móvil del CatDoku para Amstrad CPC (`GlasnostFWK/projects/catdoku`), con sus mismas reglas, con los niveles repartidos en mundos.
 
 ## Reglas
 
@@ -10,8 +10,9 @@ CatDoku para móvil: una web app (PWA) que se instala desde el navegador y funci
 - Cada partida tiene una vida. El primer gato equivocado la gasta: deja una X roja y el reloj se para hasta pulsar "Seguir". El segundo gato equivocado termina la partida.
 - La pista k de una partida suma k·15 s al reloj. Pedir otra vez la misma pista no cuesta: con ONE lleva a la casilla y con TRIAL pone la X.
 - Deshacer quita el último toque o arrastre de X del jugador. Los gatos y las X que pone el juego (gato equivocado, AUTO MARK, pista) no se deshacen.
-- Estrellas: 3 sin fallos ni pistas, 2 sin fallos pero con pistas, 1 con un fallo. Los niveles superados se pueden repetir desde "Niveles" y se guarda lo mejor.
-- Cada tramo tiene un límite de tiempo, el mismo que su dificultad en el CPC: 1000, 1500, 2000, 3000 y 4000 s.
+- Estrellas: 3 sin fallos ni pistas, 2 sin fallos pero con pistas, 1 con un fallo. Los niveles superados se pueden repetir desde el álbum y se guarda lo mejor.
+- El límite de tiempo depende del tamaño, como en el CPC: 1000 s (5×5 y 6×6), 1500, 2000, 3000 y 4000 s (10×10 y 11×11).
+- Medalla de oro: acabar un nivel en su tiempo de oro o menos. No hace falta para avanzar.
 - AUTO MARK ("Auto marcado" en el menú): al poner un gato, tacha su fila, su columna, su región y sus vecinas.
 
 ## Tutorial
@@ -20,35 +21,40 @@ La primera vez que se abre la app (y desde "Reglas") hay tres lecciones, una por
 
 ## Niveles
 
-Son 200, en este orden:
+Son 200, en 10 mundos de 20 que mezclan tamaños. El último de cada mundo es el «jefe».
 
-| Niveles | Tramo | Tamaño | Dificultad |
-|---|---|---|---|
-| 1–10 | Iniciación | 5×5 | T1–T2 |
-| 11–20 | Fácil | 6×6 | T2–T3 |
-| 21–30 | Medio | 7×7 | T3 |
-| 31–40 | Difícil | 8×8 | T4, de 1 a 10 usos |
-| 41–50 | Experto | 9×9 | T4, 11 usos o más |
-| 51–70 | Master | 10×10 | T4, 11 usos o más |
-| 71–110 | Master | 11×11 | T4, 11 usos o más |
-| 111–200 | Maestro | 11×11 | los 90 de 11×11 que más usan T4 |
+| Mundo | Nombre | 5×5 | 6×6 | 7×7 | 8×8 | 9×9 | 10×10 | 11×11 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | El cojín | 10 | 7 | 3 | | | | |
+| 2 | El jardín | | 9 | 8 | 3 | | | |
+| 3 | La cocina | | 5 | 8 | 6 | 1 | | |
+| 4 | El tejado | | 3 | 7 | 7 | 3 | | |
+| 5 | El callejón | | 2 | 5 | 7 | 5 | 1 | |
+| 6 | La biblioteca | | | 3 | 5 | 6 | 4 | 2 |
+| 7 | El puerto | | | 2 | 4 | 4 | 5 | 5 |
+| 8 | El bosque | | | 1 | 3 | 4 | 5 | 7 |
+| 9 | El desván | | | | 2 | 3 | 4 | 11 |
+| 10 | La luna | | | | 1 | 2 | 3 | 14 |
 
-Dentro de cada tramo la dificultad sube: primero los usos de T4, después la técnica y por último los pasos.
-
+- En cada mundo abierto se pueden jugar los tres primeros sin superar. El mundo k se abre con 30·(k−1) estrellas o al superar entero el anterior. Las reglas están en `src/core/worlds.ts`.
+- **Clásicos:** hasta la v1.11 los niveles iban seguidos, y 130 eran de 11×11. Los 91 que no están en los mundos quedan aparte, como un extra.
+- **El número de un tablero no cambia nunca:** el progreso de los jugadores va por ese número (1–200, los de antes; desde el 201, los nuevos). El «3-7» que se ve es solo su sitio.
+- Dificultad por tamaño: 5×5, T1–T2; 6×6, T2–T3; 7×7, T3; 8×8, T4 de 1 a 10 usos; desde 9×9, T4 con 11 usos o más. Los mundos avanzados llevan lo más difícil de cada tamaño.
+- El tiempo de oro sale de cómo razonaría el bot Callejero, con más margen en los tableros grandes: unos 30 s en 5×5, 1 min en 7×7 y 4 min en 11×11.
 - `generator/generador_catdoku.py` es una copia del generador de referencia del CPC.
-- `generator/gen_levels.py` usa ese generador con semillas fijas y escribe `public/levels.json`. Tarda unas 2 horas en 6 núcleos, casi todo en los 11×11.
+- `generator/gen_levels.py` usa ese generador con semillas fijas y escribe `public/levels.json`: conserva los tableros que ya hay, añade los que falten y reparte los mundos.
 - Cada tablero se guarda en `generator/cache/`, que no va al repositorio, así que la generación se puede cortar y retomar.
-- `generator/check_levels.py` comprueba cada nivel: solución única, se resuelve por deducción sin adivinar, cumple las reglas, coincide con las métricas guardadas y la dificultad sube en orden.
+- `generator/check_levels.py` comprueba cada tablero (solución única, se resuelve por deducción sin adivinar, cumple las reglas y coincide con las métricas guardadas) y el reparto de los mundos.
 
 ```sh
 python3 generator/gen_levels.py          # genera lo que falte y escribe public/levels.json
-python3 generator/check_levels.py        # comprueba los 200 niveles
+python3 generator/check_levels.py        # comprueba todos los tableros
 python3 generator/gen_hint_fixtures.py   # casos de prueba de las pistas (tests/fixtures/hints.json)
 ```
 
 ## Reto diario
 
-Un tablero por día, el mismo para todos, según la fecha del móvil. No necesita servidor: `public/daily.json` lleva 104 semanas de tableros desde el lunes 21-12-2026 (reto n.º 1) y al acabarse vuelve a empezar. De lunes a domingo: 6×6, 7×7, 7×7, 8×8, 8×8, 9×9 y 9×9, con las bandas de dificultad y los límites de tiempo de los niveles.
+Un tablero por día, el mismo para todos, según la fecha del móvil. No necesita servidor: `public/daily.json` lleva 104 semanas de tableros desde el lunes 21-12-2026 (reto n.º 1) y al acabarse vuelve a empezar. De lunes a domingo: 6×6, 7×7, 7×7, 8×8, 8×8, 9×9 y 9×9, con la dificultad y el límite de tiempo de su tamaño.
 
 - Si se pierde se puede repetir ese día, pero ya solo vale una estrella. Una vez superado no se repite.
 - La racha son los días seguidos superados. Sigue viva hasta que acaba el día de hoy.
@@ -114,7 +120,7 @@ ARKOS_TOOLS=.../ArkosTracker3/tools ARKOS_PROFILE=.../cpctelera/SDCC_Z80.xml npm
 
 ## Pistas
 
-`src/core/hint.ts` es una traducción, regla a regla, de `generator/hint_model.py`, el modelo de `hint.s` del CPC. Los tests comparan las dos versiones en estados aleatorios de cada tramo y en partidas enteras resueltas con las propias pistas. Si cambia `levels.json` o el modelo, hay que regenerar `tests/fixtures/hints.json`.
+`src/core/hint.ts` es una traducción, regla a regla, de `generator/hint_model.py`, el modelo de `hint.s` del CPC. Los tests comparan las dos versiones en estados aleatorios de cada tamaño y en partidas enteras resueltas con las propias pistas. Si cambia `levels.json` o el modelo, hay que regenerar `tests/fixtures/hints.json`.
 
 ## Desarrollo
 
@@ -127,7 +133,7 @@ npm run build     # dist/: app estática con service worker
 
 - Stack: React, Vite, TypeScript, Tailwind y `vite-plugin-pwa`.
 - `base: './'`: `dist/` funciona en cualquier carpeta del servidor.
-- El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, récords, estrellas, AUTO MARK, una partida a medias por nivel y los retos diarios.
+- El progreso se guarda en `localStorage` (`catdoku.v1`): niveles superados, el último jugado, récords, estrellas, AUTO MARK, una partida a medias por nivel y los retos diarios.
 
 ## Aspecto
 

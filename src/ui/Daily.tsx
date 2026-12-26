@@ -2,7 +2,7 @@ import { useState } from 'react'
 import calendario from '../assets/calendario.webp'
 import { bestStreak, dailyLevel, dayLabel, shareText, streak, untilNext, type DailyPack } from '../core/daily'
 import type { Rules } from '../core/game'
-import type { Tier } from '../core/types'
+import type { LevelPack } from '../core/types'
 import { failDaily, finishDaily, saveDailyResume, type Progress } from '../storage'
 import { Button, EndScreen, formatTime, ShareButton, Stars } from './common'
 import { Game } from './Game'
@@ -27,7 +27,7 @@ const days = (count: number) => (count === 1 ? '1 día' : `${count} días`)
 interface GameProps {
   pack: DailyPack
   day: number
-  tiers: Tier[]
+  limits: LevelPack['limits']
   rules: Rules
   progress: Progress
   onUpdate: (change: (p: Progress) => Progress) => void
@@ -35,9 +35,8 @@ interface GameProps {
 }
 
 /** La partida del reto de un día. Una vez superado no se repite. */
-export function DailyGame({ pack, day, tiers, rules, progress, onUpdate, onBack }: GameProps) {
+export function DailyGame({ pack, day, limits, rules, progress, onUpdate, onBack }: GameProps) {
   const [level] = useState(() => dailyLevel(pack, day))
-  const tier = tiers.find((t) => t.n === level.n)!
   const saved = progress.daily.results[day]
 
   return (
@@ -45,7 +44,7 @@ export function DailyGame({ pack, day, tiers, rules, progress, onUpdate, onBack 
       level={level}
       title="Reto diario"
       subtitle={`${dayLabel(pack.start, day)} · ${level.n}×${level.n}`}
-      timeLimit={tier.timeLimit}
+      timeLimit={limits[level.n]}
       rules={rules}
       autoMark={progress.autoMark}
       resume={progress.daily.resume ?? undefined}
