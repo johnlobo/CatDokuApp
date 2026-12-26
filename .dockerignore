@@ -2,6 +2,7 @@ node_modules
 dist
 dev-dist
 generator/cache
+android/out
 generator/__pycache__
 .git
 .github
