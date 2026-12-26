@@ -28,3 +28,22 @@ export function appState(bridge: Bridge | undefined, userAgent: string): AppStat
 }
 
 export const currentApp = () => appState(window.CatDokuAndroid, navigator.userAgent)
+
+const HIDDEN = 'catdoku.app-oculta'
+
+/** Si ya se ha ocultado en la portada de la web el aviso de que existe la app. */
+export function offerHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN) !== null
+  } catch {
+    return false
+  }
+}
+
+export function hideOffer(): void {
+  try {
+    localStorage.setItem(HIDDEN, '1')
+  } catch {
+    // sin almacenamiento, vuelve a salir la próxima vez
+  }
+}
